@@ -23,7 +23,7 @@ const STEPS = [
 // The two store tabs. Each swaps the heading and line under it; products are split by their category's section.
 const SECTIONS: { id: Section; label: string; icon: ComponentType<{ size?: number; strokeWidth?: number }>; title: string; sub: string }[] = [
   { id: "parts", label: "Components", icon: Cpu, title: "Parts for your project", sub: "Sensors, boards and modules." },
-  { id: "3d", label: "3D Print", icon: PrintIcon, title: "3D printing for your project", sub: "Printers, filament and printed parts." },
+  { id: "3d", label: "3D printed Tools", icon: PrintIcon, title: "3D printing for your project", sub: "Printers, filament and printed parts." },
 ];
 
 // Pill switch above the heading. ?s=3d keeps the tab in the URL (shareable, survives refresh);
@@ -283,7 +283,7 @@ export function ShopFront() {
 
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         {products.length === 0 ? (
-          <p className="mt-16 text-center text-[var(--mute)]">{section === "3d" ? "No 3D Print items yet." : "No parts yet."} Check back soon.</p>
+          <p className="mt-16 text-center text-[var(--mute)]">{section === "3d" ? "No 3D printed tools yet." : "No parts yet."} Check back soon.</p>
         ) : (
           <>
             <Row title="Popular right now" items={featured} />
