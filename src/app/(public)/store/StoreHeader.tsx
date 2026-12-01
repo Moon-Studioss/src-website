@@ -144,7 +144,7 @@ export function StoreHeader() {
   const inCategory = (name: string) => products.some((p) => p.category === name);
   // Inside a category the strip lists only that store tab's categories (Components or 3D Print)
   const is3d = categories.find((c) => pathname === `/store/c/${c.slug}`)?.section === "3d";
-  const tabs = [is3d ? { href: "/store?s=3d", label: "All 3D printed Tools", active: false } : { href: "/store", label: "All parts", active: pathname === "/store" }]
+  const tabs = [is3d ? { href: "/store?s=3d", label: "All Printables", active: false } : { href: "/store", label: "All parts", active: pathname === "/store" }]
     .concat(categories.filter((c) => c.slug && c.section === (is3d ? "3d" : "parts") && inCategory(c.name)).map((c) => ({ href: `/store/c/${c.slug}`, label: c.name, active: pathname === `/store/c/${c.slug}` })));
 
   const chip = (active: boolean) =>

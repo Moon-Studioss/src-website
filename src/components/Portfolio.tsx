@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useInView, useReducedMotion, type PanInfo } from "framer-motion";
-import { Code2, Smartphone, Brain, Cpu, Monitor, X, Heart, type LucideIcon } from "lucide-react";
+import { Code2, Smartphone, Brain, Cpu, Monitor, X, Heart, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 
 type Category = "web" | "app" | "ml" | "iot" | "software";
 
@@ -15,10 +15,6 @@ const PROJECTS: { title: string; tag: string; category: Category; description: s
   { title: "Student Fee Tracker", tag: "Desktop", category: "software", description: "Windows app for fee records, receipts and overdue alerts." },
   { title: "Traffic Flow Analyzer", tag: "ML / AI", category: "ml", description: "Counts vehicles and spots congestion from CCTV footage with OpenCV." },
   { title: "Pharmacy Inventory App", tag: "Mobile App", category: "app", description: "Android stock management with expiry alerts and billing." },
-  { title: "Home Automation Controller", tag: "IoT", category: "iot", description: "ESP8266 and a phone app to switch appliances by voice or touch." },
-  { title: "Library Book Recommender", tag: "ML + Web", category: "ml", description: "Suggests books students will like, with a React frontend." },
-  { title: "Online Complaint Portal", tag: "Web App", category: "web", description: "Citizens report civic issues and track them until they are fixed." },
-  { title: "Employee Leave Manager", tag: "Web App", category: "web", description: "Leave requests, approvals and balances with email alerts." },
 ];
 
 const LOOK: Record<Category, { color: string; icon: LucideIcon; label: string }> = {
@@ -132,18 +128,44 @@ function SwipeDeck() {
 }
 
 export default function Portfolio() {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [progress, setProgress] = useState(0); // 0 = start, 1 = end of the row
+  // One click moves a full set of 3 cards; scroll-snap lines them up
+  const page = (dir: 1 | -1) => rowRef.current?.scrollBy({ left: dir * rowRef.current.clientWidth, behavior: "smooth" });
+  const arrow = "press grid place-items-center w-11 h-11 rounded-full border border-[var(--rule)] bg-white text-[var(--ink)] hover:border-[var(--ink)] transition-colors";
+
   return (
     <section id="work" className="py-16 md:py-24 bg-[var(--paper-2)] border-y border-[var(--rule)] scroll-mt-16">
       <div className="max-w-6xl mx-auto px-4 md:px-6">
-        <h2 className="font-display text-3xl md:text-4xl font-extrabold text-[var(--ink)]">Projects we&apos;ve built</h2>
-        <p className="mt-2 mb-8 text-[var(--mute)] max-w-[52ch]">Like one of these? Tell us, and we&apos;ll build yours the same way.</p>
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl md:text-4xl font-extrabold text-[var(--ink)]">Projects we&apos;ve built</h2>
+            <p className="mt-2 text-[var(--mute)] max-w-[52ch]">Like one of these? Tell us, and we&apos;ll build yours the same way.</p>
+          </div>
+          <div className="hidden md:flex shrink-0 gap-2">
+            <button type="button" aria-label="Previous projects" onClick={() => page(-1)} disabled={progress < 0.02} className={`${arrow} disabled:opacity-40 disabled:pointer-events-none`}><ChevronLeft size={20} /></button>
+            <button type="button" aria-label="Next projects" onClick={() => page(1)} disabled={progress > 0.98} className={`${arrow} disabled:opacity-40 disabled:pointer-events-none`}><ChevronRight size={20} /></button>
+          </div>
+        </div>
         <SwipeDeck />
-        <div className="hidden md:grid grid-cols-3 gap-6">
-          {PROJECTS.slice(0, 6).map((p) => (
-            <a key={p.title} href={`/submit?category=${p.category}`} className="block transition-transform hover:-translate-y-1">
+        {/* PC: 3 cards in view, the rest scroll sideways */}
+        <div
+          ref={rowRef}
+          onScroll={(e) => { const el = e.currentTarget; setProgress(el.scrollLeft / (el.scrollWidth - el.clientWidth || 1)); }}
+          className="hidden md:flex gap-6 overflow-x-auto no-scrollbar snap-x snap-mandatory pt-1"
+        >
+          {PROJECTS.map((p) => (
+            <a key={p.title} href={`/submit?category=${p.category}`} className="snap-start shrink-0 w-[calc((100%-3rem)/3)] block transition-transform hover:-translate-y-1">
               <ProjectCard p={p} />
             </a>
           ))}
+        </div>
+        {/* Slim scroll indicator: thumb = the 3 cards in view, slides as the row scrolls */}
+        <div aria-hidden className="hidden md:block mt-8 mx-auto w-40 h-1.5 rounded-full bg-[var(--rule)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[var(--ink)] transition-transform duration-150"
+            style={{ width: `${(3 / PROJECTS.length) * 100}%`, transform: `translateX(${progress * (PROJECTS.length / 3 - 1) * 100}%)` }}
+          />
         </div>
       </div>
     </section>
