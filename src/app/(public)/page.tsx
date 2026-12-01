@@ -22,7 +22,7 @@ export default async function HomePage() {
         {/* Hero: the Idea Machine is the first thing students meet */}
         {/* Fills the first screen (above the tab bar on phones); content centred vertically */}
         <section id="ideas" className="grid-texture-faint flex flex-col min-h-[calc(100svh-var(--tab-h))] md:min-h-svh">
-          <div className="w-full my-auto max-w-6xl mx-auto px-4 md:px-6 pt-[100px] md:pt-32 pb-6 md:pb-16 grid md:grid-cols-[1fr_480px] gap-[clamp(20px,5svh,76px)] md:gap-16 items-center">
+          <div className="w-full my-auto max-w-6xl mx-auto px-4 md:px-6 pt-14 md:pt-24 pb-6 md:pb-16 grid md:grid-cols-[1fr_480px] gap-[clamp(20px,5svh,76px)] md:gap-16 items-center">
             <div>
               <h1 className="font-display text-[42px] leading-[1.02] md:text-7xl font-extrabold text-[var(--ink)]">
                 No project idea?

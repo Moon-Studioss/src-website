@@ -459,3 +459,14 @@ html::-webkit-scrollbar { display: none; }
 
 /* Admin only: warmer orange-yellow in place of the landing page's lemon yellow */
 .admin-theme { --hi: #FFB627; --hi-soft: #FFE6B3; --paper-2: #FFF7E6; }
+
+/* Printables announcement bar (Navbar.tsx): on phones the message loops sideways.
+   Two identical copies, each with its own trailing gap, so -50% lands exactly on the second. */
+@keyframes promo-loop { to { transform: translateX(-50%); } }
+@media (max-width: 767px) {
+  .promo-track { animation: promo-loop 16s linear infinite; }
+  .promo-window { mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-track { animation: none; }
+}
