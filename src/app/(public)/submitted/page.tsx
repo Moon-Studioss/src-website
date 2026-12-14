@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 import { CopyButton } from "./CopyButton";
 import { ConfettiOnMount } from "@/components/Confetti";
+import Navbar from "@/components/Navbar";
 
 export const metadata = {
   title: "Request Submitted — SRC e-solutions",
@@ -12,7 +13,8 @@ export default async function SubmittedPage({ searchParams }: { searchParams: Pr
   const code = rawCode || "SRC-XXXX";
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint px-4 pt-16 md:pt-28 pb-16">
+    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint px-4 pt-12 md:pt-28 pb-16">
+      <Navbar />
       <div className="relative max-w-md mx-auto">
         <ConfettiOnMount />
         <div className="rounded-3xl bg-white border border-[var(--rule)] overflow-hidden" style={{ boxShadow: "0 24px 48px -28px rgb(22 35 58 / .5)" }}>

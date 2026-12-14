@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Settings, SlidersHorizontal } from "lucide-react";
-import { getSettings, saveAllSettings } from "../app/x9/settings-actions";
+import { loadSettings, saveAllSettings } from "../app/x9/settings-actions";
 import { X, Save, ShieldAlert, CheckCircle2, Lock, Clock, Eye, EyeOff, ShoppingBag } from "lucide-react";
 
 export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'menu-item' | 'tab', onClick?: () => void }) {
@@ -22,14 +22,14 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
   useEffect(() => {
     if (isOpen) {
       setLoading(true);
-      getSettings().then((s) => {
+      loadSettings().then((s) => {
         setIsUnderConstruction(s.isUnderConstruction);
         setIsStoreUnderConstruction(s.isStoreUnderConstruction ?? false);
         setAutoDeleteTimer(s.autoDeleteTimer ?? 2880);
         setOverdueDeleteTimer(s.overdueDeleteTimer ?? 15);
         setWhatsappTemplate(s.whatsappTemplate ?? "Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details.");
         setLoading(false);
-      });
+      }).catch(() => window.location.assign("/x9/login")); // the login has run out
     }
   }, [isOpen]);
 
@@ -41,7 +41,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
         return;
       }
       
-      await saveAllSettings({
+      const problem = await saveAllSettings({
         newPassword: newPassword || undefined,
         isUnderConstruction,
         isStoreUnderConstruction,
@@ -49,6 +49,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
         overdueDeleteTimer,
         whatsappTemplate
       });
+      if (problem) { setMessage(problem); return; }
       
       setMessage("Settings saved successfully.");
       setNewPassword("");
@@ -239,7 +240,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
                               type={showPassword ? "text" : "password"}
                               value={newPassword}
                               onChange={(e) => setNewPassword(e.target.value)}
-                              placeholder="Leave blank to keep current"
+                              placeholder="Leave blank to keep current (min. 10 characters)"
                               className="w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-[var(--rule)] outline-none pr-10"
                             />
                             <button

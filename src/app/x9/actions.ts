@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requests, attachments } from "@/lib/db/schema";
 import { eq, inArray } from "drizzle-orm";
@@ -8,7 +9,10 @@ import { UTApi } from "uploadthing/server";
 
 const utapi = new UTApi();
 
+// Every function here can be called by anyone who knows the address, so each one checks the login first.
+
 export async function toggleStar(id: string, starred: boolean) {
+  await requireAdmin();
   await db.update(requests)
     .set({ starred })
     .where(eq(requests.id, id));
@@ -17,6 +21,7 @@ export async function toggleStar(id: string, starred: boolean) {
 }
 
 export async function updateStatus(id: string, status: string) {
+  await requireAdmin();
   await db.update(requests)
     .set({ 
       status,
@@ -29,6 +34,7 @@ export async function updateStatus(id: string, status: string) {
 }
 
 export async function updateAdminNotes(id: string, notes: string) {
+  await requireAdmin();
   await db.update(requests)
     .set({ adminNotes: notes })
     .where(eq(requests.id, id));
@@ -37,6 +43,7 @@ export async function updateAdminNotes(id: string, notes: string) {
 }
 
 export async function deleteRequest(id: string) {
+  await requireAdmin();
   const filesToDelete = await db
     .select({ storageKey: attachments.storageKey })
     .from(attachments)
@@ -55,6 +62,7 @@ export async function deleteRequest(id: string) {
 }
 
 export async function deleteAllRejectedRequests() {
+  await requireAdmin();
   const rejectedRequests = await db
     .select({ id: requests.id })
     .from(requests)
@@ -82,6 +90,7 @@ export async function deleteAllRejectedRequests() {
 }
 
 export async function deleteAllCompletedRequests() {
+  await requireAdmin();
   const completedRequests = await db
     .select({ id: requests.id })
     .from(requests)

@@ -60,12 +60,19 @@ export const attachments = pgTable("attachments", {
 // ─── Settings ──────────────────────────────────────────────────────
 export const settings = pgTable("settings", {
   id: serial("id").primaryKey(),
-  adminPassword: text("admin_password").notNull(),
+  adminPassword: text("admin_password").notNull(),          // scrambled, see lib/password.ts
   isUnderConstruction: boolean("is_under_construction").default(false).notNull(),
   isStoreUnderConstruction: boolean("is_store_under_construction").default(false).notNull(),
   autoDeleteTimer: integer("auto_delete_timer").default(2880).notNull(), // default 2 days in minutes
   overdueDeleteTimer: integer("overdue_delete_timer").default(15).notNull(), // default 15 days
   whatsappTemplate: text("whatsapp_template").default("Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details.").notNull(),
+});
+
+// ─── Wrong logins (admin) ────────────────────────────────────────
+export const loginAttempts = pgTable("login_attempts", {
+  who:   text("who").primaryKey(),                       // visitor's IP address
+  tries: integer("tries").default(1).notNull(),
+  since: timestamp("since").defaultNow().notNull(),      // start of the 15-minute window (lib/login-limit.ts)
 });
 
 // ─── Product Categories ──────────────────────────────────────────
@@ -95,6 +102,20 @@ export const products = pgTable("products", {
   highlights:  jsonb("highlights").$type<string[]>().default([]),
   specs:       jsonb("specs").$type<{ label: string; value: string }[]>().default([]),
   docUrl:      text("doc_url"),                         // Google Drive link to a product document; download icon shows only when set
+  orderCount:  integer("order_count").default(0).notNull(),  // orders sent to WhatsApp with this product in them (recordOrder)
+  createdAt:   timestamp("created_at").defaultNow().notNull(),
+  updatedAt:   timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ─── Projects we've built (home page) ────────────────────────────
+export const projects = pgTable("projects", {
+  id:          uuid("id").primaryKey().defaultRandom(),
+  level:       text("level").notNull().default("eng"),  // home-page switch: "eng" (B.Tech) or "stem" (school)
+  title:       text("title").notNull(),
+  description: text("description").notNull(),
+  category:    text("category").notNull(),              // a key of KINDS in lib/projects.ts; sets the icon and colour
+  tag:         text("tag"),                             // label on the card, when the kind's own name does not fit
+  image:       text("image"),                           // photo URL; without one the card shows the icon
   createdAt:   timestamp("created_at").defaultNow().notNull(),
   updatedAt:   timestamp("updated_at").defaultNow().notNull(),
 });
@@ -106,3 +127,4 @@ export type Attachment      = typeof attachments.$inferSelect;
 export type Settings        = typeof settings.$inferSelect;
 export type Product         = typeof products.$inferSelect;
 export type ProductCategory = typeof productCategories.$inferSelect;
+export type Project         = typeof projects.$inferSelect;

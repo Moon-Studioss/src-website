@@ -8,10 +8,10 @@ export default function CTABand() {
         <p className="mt-3 mb-8 text-white/60 max-w-[48ch]">One form with your idea, deadline and budget. We read every request and reply to the ones we can take.</p>
         <div className="flex flex-col sm:flex-row gap-3">
           <Link href="/submit" className="press h-12 px-6 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">
-            Submit your project
+            Build your project
           </Link>
           <Link href="/#ideas" className="press h-12 px-6 rounded-full border border-white/25 text-white font-semibold grid place-items-center">
-            Spin for an idea
+            No idea yet? Get one
           </Link>
         </div>
       </div>

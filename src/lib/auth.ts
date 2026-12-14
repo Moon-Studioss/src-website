@@ -48,10 +48,3 @@ export async function signOutAdmin(): Promise<void> {
   cookieStore.delete(COOKIE_NAME);
 }
 
-// ─── Validate credentials against env vars ───────────────────────
-export function validateAdminCredentials(email: string, password: string): boolean {
-  return (
-    email === process.env.ADMIN_EMAIL &&
-    password === process.env.ADMIN_PASSWORD
-  );
-}

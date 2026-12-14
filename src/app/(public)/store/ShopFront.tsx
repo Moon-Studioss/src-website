@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Cpu, IndianRupee, MessageCircle, PackageCheck, ShoppingCart } from "lucide-react";
+import { IndianRupee, MessageCircle, PackageCheck, ShoppingCart } from "lucide-react";
 import type { Product, ProductCategory } from "@/lib/db/schema";
-import { CATEGORY_ART, filterSort, noFilters, searchProducts, sectionOf, type Section } from "@/lib/store";
-import { PrintIcon } from "@/components/PrintIcon";
+import { CATEGORY_ART, filterSort, noFilters, popularProducts, searchProducts, sectionOf, type Section } from "@/lib/store";
 import { useStore } from "./StoreContext";
 import { CatalogView } from "./CatalogView";
 import { ProductCard } from "./ProductCard";
@@ -20,84 +19,39 @@ const STEPS = [
   { icon: IndianRupee, title: "Pay in the chat", sub: "We dispatch after payment" },
 ];
 
-// The two store tabs. Each swaps the heading and line under it; products are split by their category's section.
-const SECTIONS: { id: Section; label: string; icon: ComponentType<{ size?: number; strokeWidth?: number }>; title: string; sub: string }[] = [
-  { id: "parts", label: "Components", icon: Cpu, title: "Parts for your project", sub: "Sensors, boards and modules." },
-  { id: "3d", label: "Printables", icon: PrintIcon, title: "3D printing for your project", sub: "Printers, filament and printed parts." },
-];
+// Heading per section. Store and Printables in the navbar switch between them (?s=3d);
+// products are split by their category's section.
+const COPY: Record<Section, { title: string; sub: string }> = {
+  parts: { title: "Parts for your project", sub: "Sensors, boards and modules." },
+  "3d": { title: "3D printing for your project", sub: "Printers, filament and printed parts." },
+};
 
-// Pill switch above the heading. ?s=3d keeps the tab in the URL (shareable, survives refresh);
-// the native History API swaps it with no server round trip, like the product popup's ?p=.
-function SectionToggle({ section }: { section: Section }) {
-  const pick = (id: Section) => {
-    const params = new URLSearchParams(window.location.search);
-    if (id === "3d") params.set("s", "3d"); else params.delete("s");
-    const qs = params.toString();
-    window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : ""));
-  };
-  return (
-    <div role="group" aria-label="Store section" className="relative grid grid-cols-2 w-full md:w-[24rem] h-12 md:h-14 p-1 rounded-full border border-[var(--rule)] bg-white shadow-[0_10px_30px_-22px_rgb(22_35_58/.5)]">
-      <span
-        aria-hidden
-        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[var(--hi)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none"
-        style={{ transform: section === "3d" ? "translateX(100%)" : "none" }}
-      />
-      {SECTIONS.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={section === id}
-          onClick={() => pick(id)}
-          className={`press relative z-10 flex items-center justify-center gap-2 rounded-full text-sm md:text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] transition-colors ${section === id ? "text-[var(--ink)]" : "text-[var(--mute)] hover:text-[var(--ink)]"}`}
-        >
-          <Icon size={18} strokeWidth={2.2} />{label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Row({ title, items, href }: { title: string; items: Product[]; href?: string }) {
+function Row({ title, items }: { title: string; items: Product[] }) {
   if (items.length === 0) return null;
   return (
-    <section className="mt-10">
-      <div className="flex items-end justify-between gap-4 mb-3">
-        <h2 className="font-display text-2xl md:text-3xl font-extrabold text-[var(--ink)]">{title}</h2>
-        {href && <Link href={href} className="shrink-0 text-sm font-semibold text-[var(--ink)] underline underline-offset-4">See all</Link>}
-      </div>
+    <section className="mb-10">
+      <h2 className="mb-3 font-display text-2xl md:text-3xl font-extrabold text-[var(--ink)]">{title}</h2>
       {/* padding gives the hover lift and card shadow room inside the scroller */}
-      <ul className="flex gap-3 md:gap-4 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 md:mx-0 md:px-0 pt-2 pb-6 -mb-2">
+      <ul className="flex gap-3 md:gap-4 overflow-x-auto no-scrollbar fade-edges snap-x -mx-4 px-4 md:mx-0 md:px-0 pt-2 pb-6 -mb-2">
         {items.map((p) => (
           <li key={p.id} className="snap-start shrink-0 w-44 md:w-48"><ProductCard product={p} /></li>
         ))}
-        {href && (
-          <li className="snap-start shrink-0 w-44 md:w-48">
-            <Link href={href} className="press group h-full min-h-[200px] flex flex-col items-center justify-center gap-3 rounded-2xl bg-[var(--hi)] text-[var(--ink)] p-3 text-center">
-              <span className="grid place-items-center w-12 h-12 rounded-full bg-[var(--ink)] text-[var(--hi)] transition-transform group-hover:translate-x-1"><ArrowRight size={22} /></span>
-              <span className="font-display text-lg font-extrabold leading-tight">See all</span>
-            </Link>
-          </li>
-        )}
       </ul>
     </section>
   );
 }
 
-function CategoryTile({ c, count, photo }: { c: ProductCategory; count: number; photo?: string }) {
+// Desktop tile (phones get the carousel below)
+function CategoryTile({ c, photo }: { c: ProductCategory; photo?: string }) {
   const art = !c.image && c.slug ? CATEGORY_ART[c.slug] : undefined;
-  const label = (
-    <>
-      <p className="mt-1.5 md:mt-2 text-[13px] md:text-sm font-semibold text-[var(--ink)] leading-tight">{c.name}</p>
-      <p className="hidden md:block text-xs text-[var(--mute)]">{count} part{count === 1 ? "" : "s"}</p>
-    </>
-  );
+  const label = <p className="mt-3 text-sm lg:text-[17px] font-semibold text-[var(--ink)] leading-tight">{c.name}</p>;
 
   // Cut-out art floats above the name: no box. On hover (or keyboard focus) a soft yellow glow
   // blooms behind it and the part lifts and grows a little.
   if (art) {
     return (
       <Link href={`/store/c/${c.slug}`} className="press group block text-center outline-none">
-        <div className="relative aspect-[16/10] md:aspect-[4/3]">
+        <div className="relative aspect-[4/3]">
           <span
             aria-hidden
             className="absolute -inset-x-[12%] -inset-y-[8%] rounded-full opacity-0 scale-75 transition duration-300 ease-out group-hover:opacity-100 group-hover:scale-100 group-focus-visible:opacity-100 group-focus-visible:scale-100"
@@ -118,8 +72,8 @@ function CategoryTile({ c, count, photo }: { c: ProductCategory; count: number; 
   // No art for this category (e.g. one the owner just added): boxed product photo, or a letter
   const boxed = c.image ?? photo;
   return (
-    <Link href={`/store/c/${c.slug}`} className="press group block">
-      <div className="aspect-[16/10] md:aspect-[4/3] rounded-2xl bg-[var(--paper-2)] border border-[var(--rule)] overflow-hidden grid place-items-center">
+    <Link href={`/store/c/${c.slug}`} className="press group block text-center">
+      <div className="aspect-[4/3] rounded-2xl bg-[var(--paper-2)] border border-[var(--rule)] overflow-hidden grid place-items-center">
         {boxed
           ? <img src={boxed} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
           : <span aria-hidden className="font-display text-4xl md:text-5xl font-extrabold text-[var(--rule)]">{c.name.slice(0, 1)}</span>}
@@ -201,7 +155,7 @@ export function ShopFront() {
   const params = useSearchParams();
   const q = (params.get("q") ?? "").trim();
   const section: Section = params.get("s") === "3d" ? "3d" : "parts";
-  const copy = SECTIONS.find((s) => s.id === section)!;
+  const copy = COPY[section];
 
   if (q) {
     return (
@@ -214,11 +168,10 @@ export function ShopFront() {
     );
   }
 
-  // Everything below shows only this tab's products (search above covers both tabs)
+  // Everything below shows only this section's products (search above covers both)
   const products = allProducts.filter((p) => sectionOf(p, categories) === section);
 
   const inStock = products.filter((p) => p.inStock);
-  const featured = filterSort(inStock.filter((p) => p.featured), noFilters).slice(0, 8);
   const newest = filterSort(inStock, { ...noFilters, sort: "newest" }).slice(0, 8);
   const counted = categories
     .filter((c) => c.slug)
@@ -233,15 +186,14 @@ export function ShopFront() {
 
   return (
     <>
-      {/* First screen: everything a new visitor needs, filling the space under the sticky header
-          (navbar 3.5rem + search 4.3rem = 7.8rem; phones also lose the tab bar).
-          The product rows below are what they scroll to. */}
-      {/* Top-aligned so the tab switch stays put when the other tab is shorter. A tab with only one
-          category has no picker, so it drops the full-screen height and its rows follow straight on. */}
-      <section className={`grid-texture-faint ${picker ? "min-h-[calc(100svh-var(--tab-h)-7.85rem)] md:min-h-[calc(100svh-4.3rem)]" : ""}`}>
-        <div className="w-full max-w-6xl mx-auto px-4 md:px-6 py-4 md:py-10">
-          <SectionToggle section={section} />
-          <h1 className="mt-5 md:mt-8 font-display text-4xl md:text-6xl font-extrabold text-[var(--ink)] leading-[1.02]">{copy.title}</h1>
+      {/* First screen: everything a new visitor needs, filling the screen on desktop.
+          On phones it ends right after the categories, so the products peek in above the dock.
+          The products below are what they scroll to. It reaches up 7rem so the grid also shows behind the pill (3.5rem) and behind the
+          first-visit hint that pushes it down for a few seconds (FlipHint); the rest is off the top of the page.
+          A section with only one category has no picker, so it drops the full-screen height and its products follow straight on. */}
+      <section className={`grid-texture-faint md:-mt-28 md:pt-28 ${picker ? "md:min-h-[calc(100svh+3.5rem)]" : ""}`}>
+        <div className="w-full max-w-6xl mx-auto px-4 md:px-6 pt-10 pb-2 md:py-10">
+          <h1 className="font-display text-4xl md:text-6xl font-extrabold text-[var(--ink)] leading-[1.02]">{copy.title}</h1>
           <p className="mt-2 md:mt-3 text-[15px] text-[var(--mute)] md:text-lg max-w-[44ch]">{copy.sub} Add what you need and send the order on <span className="hl font-semibold text-[var(--ink)]">WhatsApp</span>.</p>
 
           <ol className="relative mt-4 md:mt-8 grid grid-cols-4 gap-2 md:gap-6 rounded-3xl border border-[var(--rule)] bg-white/90 px-2 py-4 md:px-8 md:py-7 shadow-[0_18px_40px_-28px_rgb(22_35_58/.45)]">
@@ -269,32 +221,28 @@ export function ShopFront() {
 
           {/* One category alone needs no picker: its row below already shows everything */}
           {picker && (
-            <div className="mt-4 md:mt-8">
-              <h2 className="font-display text-2xl md:text-4xl font-extrabold text-[var(--ink)] mb-3 md:mb-5"><span className="hl">Shop by category</span></h2>
+            <div className="mt-4 md:mt-14">
+              <h2 className="font-display text-2xl md:text-4xl lg:text-[2.75rem] font-extrabold text-[var(--ink)] mb-3 md:mb-6"><span className="hl">Shop by category</span></h2>
               <CategoryCarousel items={ordered} tileImages={tileImages} />
               {/* One column per category (max 8 a row), so an added category does not wrap alone */}
               <div className="hidden md:grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(counted.length, 8)}, minmax(0, 1fr))` }}>
-                {counted.map(({ c, items }) => <CategoryTile key={c.id} c={c} count={items.length} photo={tileImages[c.id]} />)}
+                {counted.map(({ c }) => <CategoryTile key={c.id} c={c} photo={tileImages[c.id]} />)}
               </div>
             </div>
           )}
         </div>
       </section>
 
-      <div className="max-w-6xl mx-auto px-4 md:px-6">
-        {products.length === 0 ? (
-          <p className="mt-16 text-center text-[var(--mute)]">{section === "3d" ? "No printables yet." : "No parts yet."} Check back soon.</p>
-        ) : (
-          <>
-            <Row title="Popular right now" items={featured} />
-            {/* With one category its own row already lists every item, newest included */}
-            {picker && <Row title="New arrivals" items={newest} />}
-            {counted.slice(0, 6).map(({ c, items }) => (
-              <Row key={c.id} title={c.name} items={filterSort(items, noFilters).slice(0, 8)} href={`/store/c/${c.slug}`} />
-            ))}
-          </>
-        )}
-      </div>
+      {products.length === 0 ? (
+        <p className="mt-16 px-4 text-center text-[var(--mute)]">{section === "3d" ? "No printables yet." : "No parts yet."} Check back soon.</p>
+      ) : (
+        // key: switching between Store and Printables starts with fresh filters
+        <CatalogView key={section} products={products} noun={section === "3d" ? "printable" : "part"}>
+          <Row title="Popular right now" items={popularProducts(products)} />
+          {/* A section with one category is still small: the full list right below shows its newest items anyway */}
+          {picker && <Row title="New arrivals" items={newest} />}
+        </CatalogView>
+      )}
     </>
   );
 }

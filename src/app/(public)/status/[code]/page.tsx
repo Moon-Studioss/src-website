@@ -28,7 +28,7 @@ export default async function StatusPage({ params }: { params: Promise<{ code: s
   return (
     <div className="min-h-screen bg-[var(--paper)] grid-texture-faint">
       <Navbar />
-      <div className="max-w-md mx-auto px-4 pt-20 md:pt-32 pb-16">
+      <div className="max-w-md mx-auto px-4 pt-12 md:pt-32 pb-16">
         {!req ? (
           <>
             <h1 className="font-display text-3xl font-extrabold text-[var(--ink)]">We couldn&apos;t find that code</h1>
@@ -56,7 +56,7 @@ export default async function StatusPage({ params }: { params: Promise<{ code: s
                   We couldn&apos;t take this project. We may be fully booked, or it wasn&apos;t the right fit. You&apos;re welcome to try again.
                 </p>
                 <div className="mt-6 flex flex-col gap-3">
-                  <Link href="/#ideas" className="press h-12 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">Spin for another idea</Link>
+                  <Link href="/#ideas" className="press h-12 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">Get another idea</Link>
                   <Link href="/submit" className="press h-12 rounded-full border border-[var(--rule)] text-[var(--ink)] font-semibold grid place-items-center">Submit a new request</Link>
                 </div>
               </div>

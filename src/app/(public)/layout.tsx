@@ -1,4 +1,4 @@
-import { getSettings } from "@/app/x9/settings-actions";
+import { getSettings } from "@/lib/settings";
 import { UnderConstruction } from "@/components/UnderConstruction";
 import { BottomTabBar } from "@/components/BottomTabBar";
 

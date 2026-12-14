@@ -1,11 +1,11 @@
 // Self-check for the store helpers. Run: node src/lib/store.check.ts
 import assert from "node:assert/strict";
 import type { Product } from "./db/schema.ts";
-import { filterSort, isDocLink, noFilters, orderMessage, parseSpecs, percentOff, pickTileImages, reconcileCart, searchProducts, sectionOf, slugify, suggestProducts, uniqueSlug, whatsappLink } from "./store.ts";
+import { filterSort, isDocLink, noFilters, orderMessage, parseSpecs, percentOff, pickTileImages, popularProducts, priceStops, reconcileCart, searchProducts, sectionOf, slugify, uniqueSlug, whatsappLink } from "./store.ts";
 
 const P = (o: Partial<Product>): Product => ({
   id: "x", name: "Item", description: null, price: 10000, category: null, images: [], inStock: true, featured: false,
-  slug: null, sku: null, brand: null, mrp: null, highlights: [], specs: [], docUrl: null, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01"), ...o,
+  slug: null, sku: null, brand: null, mrp: null, highlights: [], specs: [], docUrl: null, orderCount: 0, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01"), ...o,
 });
 
 // Document links: only https Google Drive / Docs, or empty
@@ -16,20 +16,6 @@ assert.ok(!isDocLink("javascript:alert(1)"));
 assert.ok(!isDocLink("http://drive.google.com/file/d/abc"));
 assert.ok(!isDocLink("https://drive.google.com.evil.com/x"));
 assert.ok(!isDocLink("https://example.com/file.pdf"));
-
-// Search suggestions: only store products, name-prefix first, in-stock before out-of-stock, capped
-{
-  const items = [
-    P({ id: "a", name: "Pi Camera for Raspberry Pi" }),
-    P({ id: "b", name: "Raspberry Pi 5 (8GB RAM)", inStock: false }),
-    P({ id: "c", name: "Raspberry Pi 4" }),
-    P({ id: "d", name: "Servo SG90" }),
-  ];
-  assert.deepEqual(suggestProducts(items, "rasp").map((p) => p.id), ["c", "b", "a"]);
-  assert.deepEqual(suggestProducts(items, "  "), []);
-  assert.deepEqual(suggestProducts(items, "zzz"), []);
-  assert.equal(suggestProducts(items, "pi", 2).length, 2);
-}
 
 // Slugs: readable, and clashes get a number
 assert.equal(slugify("Motors & Actuators"), "motors-actuators");
@@ -55,6 +41,28 @@ assert.deepEqual(filterSort(all, { ...noFilters, inStockOnly: true }).map((p) =>
 assert.deepEqual(filterSort(all, { ...noFilters, min: 40, max: 250, sort: "price-desc" }).map((p) => p.id), ["b", "a"]);
 assert.deepEqual(filterSort(all, { ...noFilters, min: 100 }).map((p) => p.id), ["c", "b"]); // a is ₹50
 assert.deepEqual(filterSort(all, { ...noFilters, brands: ["Arduino"], sort: "newest" }).map((p) => p.id), ["c", "a"]);
+{ // Categories: any of the ticked ones, combined with the other filters; uncategorized never matches
+  const items = [P({ id: "s", category: "Sensors", price: 5000 }), P({ id: "m", category: "Modules", price: 9000 }), P({ id: "d", category: "Displays" }), P({ id: "n" })];
+  const ids = (o: object) => filterSort(items, { ...noFilters, sort: "price-asc", ...o }).map((p) => p.id);
+  assert.deepEqual(ids({ categories: ["Sensors", "Modules"] }), ["s", "m"]);
+  assert.deepEqual(ids({ categories: ["Sensors", "Modules"], min: 60 }), ["m"]);
+}
+
+// Price slider stops: round figures, the top is the highest price rounded up
+{
+  const stops = (...rupees: number[]) => priceStops(rupees.map((r) => ({ price: r * 100 })));
+  assert.deepEqual(stops(60, 250, 8500), [0, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 8500]);
+  assert.equal(stops(60, 8549).at(-1), 9000);
+  assert.equal(stops(60, 1000).at(-1), 1000);
+  assert.deepEqual(stops(85, 132.5), [0, 100, 150]);
+  assert.deepEqual([stops(), stops(300), stops(300, 300)], [[], [], []]);
+}
+
+// Popular: all featured (sold-out last), then often-ordered in-stock ones by order count, nobody twice
+assert.deepEqual(popularProducts([
+  P({ id: "few", orderCount: 2 }), P({ id: "some", orderCount: 3 }), P({ id: "most", orderCount: 9 }), P({ id: "gone", orderCount: 9, inStock: false }),
+  P({ id: "fOut", featured: true, inStock: false }), P({ id: "f", featured: true, orderCount: 20 }),
+]).map((p) => p.id), ["f", "fOut", "most", "some"]);
 
 // Search needs every word, across name / brand / sku
 assert.deepEqual(searchProducts([P({ name: "ESP32 Board", brand: "Espressif" }), a], "esp32 espressif").length, 1);

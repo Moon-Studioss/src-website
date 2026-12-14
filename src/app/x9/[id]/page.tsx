@@ -4,7 +4,8 @@ import { eq, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { formatDaysLeft, CATEGORY_LABELS, BUDGET_LABELS } from "@/lib/utils/helpers";
 import { RequestDetailClient } from "./RequestDetailClient";
-import { getSettings } from "../settings-actions";
+import { getSettings } from "@/lib/settings";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function RequestDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdmin();
   const resolvedParams = await params;
   const reqId = resolvedParams.id;
   

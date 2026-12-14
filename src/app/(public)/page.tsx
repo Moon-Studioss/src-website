@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { getSettings } from "@/app/x9/settings-actions";
+import { desc } from "drizzle-orm";
+import { db, withRetry } from "@/lib/db";
+import { projects } from "@/lib/db/schema";
 import Navbar from "@/components/Navbar";
 import IdeaMachine from "@/components/IdeaMachine";
 import HowItWorks from "@/components/HowItWorks";
 import Portfolio from "@/components/Portfolio";
-import PartsRow from "@/components/PartsRow";
-import TechStack from "@/components/TechStack";
 import Faq from "@/components/Faq";
 import CTABand from "@/components/CTABand";
 import Footer from "@/components/Footer";
@@ -13,16 +13,17 @@ import Footer from "@/components/Footer";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const settings = await getSettings();
+  // Trouble loading the showcase must not take the home page down with it
+  const built = await withRetry(() => db.select().from(projects).orderBy(desc(projects.createdAt))).catch(() => []);
 
   return (
     <>
-      <Navbar promo />
+      <Navbar active="/" />
       <main>
         {/* Hero: the Idea Machine is the first thing students meet */}
         {/* Fills the first screen (above the tab bar on phones); content centred vertically */}
         <section id="ideas" className="grid-texture-faint flex flex-col min-h-[calc(100svh-var(--tab-h))] md:min-h-svh">
-          <div className="w-full my-auto max-w-6xl mx-auto px-4 md:px-6 pt-14 md:pt-24 pb-6 md:pb-16 grid md:grid-cols-[1fr_480px] gap-[clamp(20px,5svh,76px)] md:gap-16 items-center">
+          <div className="w-full my-auto max-w-6xl mx-auto px-4 md:px-6 pt-14 md:pt-24 pb-6 md:pb-16 grid md:grid-cols-[1fr_minmax(0,480px)] gap-[clamp(20px,5svh,76px)] md:gap-16 items-center">
             <div>
               <h1 className="font-display text-[42px] leading-[1.02] md:text-7xl font-extrabold text-[var(--ink)]">
                 No project idea?
@@ -30,7 +31,7 @@ export default async function HomePage() {
                 <span className="hl">Here you go.</span>
               </h1>
               <p className="hidden md:block mt-5 text-lg text-[var(--mute)] max-w-[34ch]">
-                Plug the wire into your branch, then press the red button. Every idea is a real project we can build for you.
+                Plug the wire into ENG or STEM, then press the red button. Every idea is a project we can build for you.
               </p>
               <p className="mt-4 md:mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-[var(--ink)]">
                 <span className="font-semibold">Have an idea already?</span>
@@ -42,13 +43,11 @@ export default async function HomePage() {
                 </Link>
               </p>
             </div>
-            <IdeaMachine storeOpen />
+            <IdeaMachine projects={built} />
           </div>
         </section>
         <HowItWorks />
-        <Portfolio />
-        <PartsRow />
-        <TechStack />
+        <Portfolio projects={built} />
         <Faq />
         <CTABand />
       </main>

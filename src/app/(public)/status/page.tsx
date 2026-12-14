@@ -64,7 +64,7 @@ export default function StatusIndexPage() {
   return (
     <div className="min-h-screen bg-[var(--paper)] grid-texture-faint">
       <Navbar />
-      <div className="max-w-md mx-auto px-4 pt-20 md:pt-32 pb-16">
+      <div className="max-w-md mx-auto px-4 pt-12 md:pt-32 pb-16">
         <h1 className="font-display text-4xl font-extrabold text-[var(--ink)]">Where&apos;s my project?</h1>
         <p className="mt-2 mb-8 text-[var(--mute)]">Enter your code to see which stage your project is at.</p>
         <Suspense fallback={<div className="text-sm text-[var(--mute)]">Loading…</div>}>

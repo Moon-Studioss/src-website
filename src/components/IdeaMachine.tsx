@@ -6,7 +6,9 @@ import { motion, AnimatePresence, useReducedMotion, animate } from "framer-motio
 import { Caveat, Permanent_Marker, VT323 } from "next/font/google";
 import { Send, X } from "lucide-react";
 import { Confetti, makeBits, type Bit } from "./Confetti";
-import { BRANCHES, IDEAS, ideasFor, pickNext, type Branch, type Idea, type Level } from "@/lib/ideas";
+import { ProjectPicture } from "./ProjectCard";
+import type { Project } from "@/lib/db/schema";
+import { formHref, LEVELS, pickNext, tagOf, type Level } from "@/lib/projects";
 
 // Fonts that make it feel like a student's bench, not an app: pen, marker, and the LCD's own pixels
 const pen = Caveat({ subsets: ["latin"], weight: ["600", "700"] });
@@ -16,7 +18,8 @@ const pixels = VT323({ subsets: ["latin"], weight: "400" });
 // Scene coordinates (480 x 480). Photos, wires and sockets all live on this one grid.
 const WIRE_START = { x: 106.1, y: 46.4 };                   // a hole in the photo's digital header
 const SOCKET_X = 322;
-const socketY = (i: number) => 52 + i * 46;
+const socketY = (i: number) => 96 + i * 88;
+const socketOf = (level: Level) => ({ x: SOCKET_X, y: socketY(LEVELS.findIndex((l) => l.id === level)) });
 const RESET = { x: 28.6, y: 173.3 };                        // centre of the real red button on the photo
 const LCD_WIRES = [
   // from: header holes measured on the photo; to: pads on the LCD photo
@@ -41,7 +44,7 @@ const STORAGE_KEY = "src-idea-machine";
 // idle → spinning (the LCD decodes) → open (the notebook page lands on screen)
 //   → stub (closed page stays taped under the bench; tap to open again)
 type Phase = "idle" | "spinning" | "open" | "stub";
-type Receipt = { idea: Idea; golden: boolean; branch: Branch; at: Date; spin: number };
+type Receipt = { idea: Project; no: number; golden: boolean; at: Date };
 
 // ─── Little sound effects (Web Audio, no files): lever clack, reel stops, printer, win jingle.
 function useSfx(enabled: boolean) {
@@ -98,17 +101,17 @@ function wrap16(text: string): [string, string] {
   return [lines[0], lines[1]];
 }
 
-function Lcd({ idle, idea, spinning, onDone }: { idle: [string, string]; idea: Idea; spinning: boolean; onDone: () => void }) {
+function Lcd({ idle, idea, spinning, onDone }: { idle: [string, string]; idea: Project | null; spinning: boolean; onDone: () => void }) {
   const [typed, setTyped] = useState<[string, string]>(idle);
   useEffect(() => {
-    if (!spinning) return;
+    if (!spinning || !idea) return;
     const [l1, l2] = wrap16(idea.title);
     const total = l1.length + l2.length;
     const start = performance.now();
     const id = setInterval(() => {
       const ms = performance.now() - start;
       if (ms < 1100) {                                       // loading bar on the bottom row
-        setTyped([idea.domain.slice(0, COLS), "#".repeat(Math.ceil((ms / 1100) * COLS))]);
+        setTyped([tagOf(idea).slice(0, COLS), "#".repeat(Math.ceil((ms / 1100) * COLS))]);
         return;
       }
       const n = Math.floor((ms - 1100) / 45);                // then the title types itself out
@@ -130,13 +133,6 @@ function Lcd({ idle, idea, spinning, onDone }: { idle: [string, string]; idea: I
     </div>
   );
 }
-
-// Hand-drawn pen stroke around the chosen option
-const PenCircle = () => (
-  <svg aria-hidden viewBox="0 0 120 50" preserveAspectRatio="none" className="absolute -inset-x-1 -inset-y-1 w-[calc(100%+8px)] h-[calc(100%+8px)]" fill="none">
-    <path d="M18 12C44 2 92 2 108 14c12 10 2 26-26 31C54 49 18 47 8 34 0 22 14 8 40 6" stroke="#E0A100" strokeWidth="3" strokeLinecap="round" />
-  </svg>
-);
 
 // ─── The notebook page ───────────────────────────────────────────
 
@@ -167,33 +163,6 @@ function FoilSeal() {
   );
 }
 
-// A battery drawn with a pen: segments filled = difficulty
-function Battery({ n }: { n: number }) {
-  return (
-    <svg viewBox="0 0 74 28" className="w-[74px] h-7" role="img" aria-label={`Difficulty ${n} out of 5`} fill="none">
-      <path d="M3 5.5C20 3 45 3.5 63 4.5c2 .1 3 1 3 3V21c0 2-1 3-3 3-18 1.5-42 1-60 .2C1 24 1 22.5 1 21V8c0-1.5.5-2.3 2-2.5Z" stroke="#16233A" strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="M68.5 10v8" stroke="#16233A" strokeWidth="3.2" strokeLinecap="round" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path key={i} d={`M${7 + i * 11.4} 9.5v9`} stroke={i < n ? "#E0A100" : "transparent"} strokeWidth="7" strokeLinecap="round" />
-      ))}
-    </svg>
-  );
-}
-
-// Hand-drawn tick box. Tapping draws the tick in pen.
-function TickBox({ on }: { on: boolean }) {
-  return (
-    <svg viewBox="0 0 28 28" className="w-6 h-6 shrink-0" fill="none" aria-hidden>
-      <path d="M4 5.5c6-1.5 13-1.2 20-.4.5 6.5.3 12.5-.4 18.6-6.4 1-12.5.7-19.2.2C3.7 17.5 3.5 11 4 5.5Z" stroke="#16233A" strokeWidth="2" strokeLinejoin="round" />
-      <motion.path
-        d="M7 14.5l5 5.5L26 3"
-        stroke="#16233A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-        initial={false} animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={{ duration: 0.22 }}
-      />
-    </svg>
-  );
-}
-
 // Wavy pen underline
 const Squiggle = ({ className = "" }: { className?: string }) => (
   <svg aria-hidden viewBox="0 0 120 8" preserveAspectRatio="none" className={`block w-full h-[6px] ${className}`} fill="none">
@@ -202,19 +171,20 @@ const Squiggle = ({ className = "" }: { className?: string }) => (
 );
 
 // The idea, written up like a lab notebook page, taped to the desk
-function NotebookOverlay({ receipt, storeOpen, reduced, bits, burst, ticked, onTick, onClosed }: {
-  receipt: Receipt; storeOpen: boolean; reduced: boolean; bits: Bit[]; burst: number; ticked: string[]; onTick: (part: string) => void; onClosed: () => void;
+function NotebookOverlay({ receipt, reduced, bits, burst, onClosed }: {
+  receipt: Receipt; reduced: boolean; bits: Bit[]; burst: number; onClosed: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
-  // Scale the page down on short screens so page + buttons never need scrolling
+  // Scale the page down on short screens so page + buttons rarely need scrolling (not below 70%, or it gets too small to read)
   const [fit, setFit] = useState<{ s: number; h: number } | null>(null);
-  const { idea, golden, branch } = receipt;
-  const buildHref = `/submit?category=${idea.category}&title=${encodeURIComponent(idea.title)}`;
-  const shareText = `Got this project idea from SRC e-solutions 👀\n\n${idea.title}: ${idea.pitch}\n\nSpin your own:`;
-  const tilt = (idea.id % 5) * 0.6 - 1.2; // each idea lands at its own slight angle
+  const { idea, no, golden } = receipt;
+  const side = LEVELS.find((l) => l.id === idea.level);
+  const buildHref = `${formHref(idea.category)}&title=${encodeURIComponent(idea.title)}`;
+  const shareText = `Got this project idea from SRC e-solutions 👀\n\n${idea.title}: ${idea.description}\n\nSpin your own:`;
+  const tilt = (no % 5) * 0.6 - 1.2; // each idea lands at its own slight angle
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -225,7 +195,7 @@ function NotebookOverlay({ receipt, storeOpen, reduced, bits, burst, ticked, onT
       const padTop = col ? parseFloat(getComputedStyle(col).paddingTop) : 56;
       const padBottom = col ? parseFloat(getComputedStyle(col).paddingBottom) : 16;
       const avail = window.innerHeight - padTop - padBottom - 16 /* gap */ - buttons;
-      setFit({ s: Math.min(1, Math.max(0.55, avail / natural)), h: natural });
+      setFit({ s: Math.min(1, Math.max(0.7, avail / natural)), h: natural });
     };
     measure();
     window.addEventListener("resize", measure);
@@ -293,53 +263,27 @@ function NotebookOverlay({ receipt, storeOpen, reduced, bits, burst, ticked, onT
                 <div className="nb-content">
                   {/* Header, like the top of a lab sheet */}
                   <div className="flex items-baseline justify-between text-[19px] font-bold leading-none">
-                    <span>Expt. No. {pad(idea.id)}</span>
+                    <span>Expt. No. {pad(no)}</span>
                     <span className="opacity-70">{day}</span>
                   </div>
                   <Squiggle className="mt-1" />
 
                   <p className="mt-2 text-[21px] font-semibold leading-snug">
-                    Branch: <b className="font-bold">{branch}</b> &nbsp;·&nbsp; {idea.level === "mini" ? "Mini project" : "Major project"}
+                    For: <b className="font-bold">{side?.label}</b> &nbsp;·&nbsp; {side?.who}
                   </p>
                   <p className="text-[21px] font-semibold leading-snug">
-                    Domain: <b className="font-bold">{idea.domain}</b>
+                    Type: <b className="font-bold">{tagOf(idea)}</b>
                   </p>
-                  <p className="text-[21px] font-semibold leading-snug">
-                    Built with: <b className="font-bold">{idea.tech}</b>
-                  </p>
+
+                  {idea.image && <ProjectPicture p={idea} iconSize={48} className="mt-3 h-40 border-4 border-white shadow-[0_3px_8px_-2px_rgb(22_35_58/.45)] -rotate-1" />}
 
                   {/* Title in marker, highlighted */}
-                  <h3 className={`mt-4 text-[27px] leading-[1.15] text-[var(--ink)] ${marker.className}`}>
+                  <h3 className={`mt-4 text-[27px] leading-[1.15] break-words text-[var(--ink)] ${marker.className}`}>
                     <span className="hl">{idea.title}</span>
                   </h3>
-                  <p className="mt-2 text-[22px] font-semibold leading-[1.2] opacity-85">{idea.pitch}</p>
-
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 text-[21px] font-bold">Difficulty <Battery n={idea.difficulty} /></span>
-                    <span className="text-[21px] font-bold">≈ {idea.weeks} weeks</span>
-                  </div>
-
-                  {idea.parts && (
-                    <div className="mt-3">
-                      <p className="text-[21px] font-bold leading-none">Parts needed:</p>
-                      <ul className="mt-1.5 space-y-0.5">
-                        {idea.parts.map((p) => (
-                          <li key={p} className="flex items-center gap-2.5">
-                            <button type="button" onClick={() => onTick(p)} aria-pressed={ticked.includes(p)} aria-label={`Tick off ${p}`} className="press -m-1 p-1">
-                              <TickBox on={ticked.includes(p)} />
-                            </button>
-                            {storeOpen ? (
-                              <Link href={`/store?q=${encodeURIComponent(p)}`} className={`text-[22px] font-semibold leading-tight underline decoration-[var(--hi)] decoration-[3px] underline-offset-4 hover:decoration-[var(--ink)] ${ticked.includes(p) ? "opacity-50" : ""}`}>
-                                {p}
-                              </Link>
-                            ) : (
-                              <span className={`text-[22px] font-semibold leading-tight ${ticked.includes(p) ? "opacity-50" : ""}`}>{p}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+                  <p className="mt-2 text-[22px] font-semibold leading-[1.2] break-words opacity-85">{idea.description}</p>
+                  {/* Sits beside the sticky note, and keeps the text above clear of it */}
+                  <p className="mt-6 min-h-16 pr-28 text-[21px] font-bold leading-[1.15]">Like it? We&apos;ll build yours the same way.</p>
 
                   {/* The main action is a sticky note stuck on the page */}
                   <Link href={buildHref} className={`nb-sticky ${marker.className}`}>
@@ -388,51 +332,47 @@ function NotebookOverlay({ receipt, storeOpen, reduced, bits, burst, ticked, onT
   );
 }
 
-export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean }) {
+// `projects`: what the owner added in Admin > Project, newest first
+export default function IdeaMachine({ projects }: { projects: Project[] }) {
   const reduced = !!useReducedMotion();
-  const [branch, setBranch] = useState<Branch>("CSE");
-  const [level, setLevel] = useState<Level>("mini");
-  const pool = ideasFor(branch, level);
-  const [current, setCurrent] = useState<Idea>(() => IDEAS.find((i) => i.id === 1)!);
+  const [level, setLevel] = useState<Level>(LEVELS[0].id);
+  const pool = projects.filter((p) => p.level === level);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [spinTo, setSpinTo] = useState<Idea | null>(null); // the idea the displays are decoding
+  const [spinTo, setSpinTo] = useState<Project | null>(null); // the idea the displays are decoding
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [history, setHistory] = useState<number[]>([]);
+  const [history, setHistory] = useState<string[]>([]); // ids already shown, latest first
   const [spins, setSpins] = useState(0);
   const [burst, setBurst] = useState(0);
   const [bits, setBits] = useState<Bit[]>([]);
-  const [ticks, setTicks] = useState<Record<number, string[]>>({}); // parts ticked off, per idea; survives closing the page
 
   const sfx = useSfx(true);
-  const pending = useRef<{ idea: Idea; golden: boolean; reelsLeft: number } | null>(null);
+  const pending = useRef<{ idea: Project; golden: boolean; reelsLeft: number } | null>(null);
   const busy = phase === "spinning";
 
-  // Switching branch or level shows a fitting idea right away (no spin)
-  const choose = useCallback((b: Branch, l: Level) => {
-    const next = ideasFor(b, l);
-    setBranch(b);
+  const choose = useCallback((l: Level) => {
     setLevel(l);
-    setCurrent((c) => (next.some((i) => i.id === c.id) ? c : next[0]));
     setReceipt(null);
     setPhase("idle");
   }, []);
 
-  // Restore branch / level / seen ideas from this phone.
+  const [restored, setRestored] = useState(false); // nothing is saved before the saved copy has been read
+  // Restore the side and the ideas already seen from this phone.
   // Runs after hydration on purpose: reading localStorage during render would
   // make the server and client HTML differ.
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      const b = BRANCHES.includes(saved.branch) ? saved.branch : "CSE";
-      const l = saved.level === "major" ? "major" : "mini";
+      const side = LEVELS.find((l) => l.id === saved.level);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
-      if (b !== "CSE" || l !== "mini") choose(b, l);
-      if (Array.isArray(saved.history)) setHistory(saved.history.filter((id: unknown) => IDEAS.some((i) => i.id === id)));
+      if (side) choose(side.id);
+      if (Array.isArray(saved.history)) setHistory(saved.history.filter((id: unknown) => typeof id === "string"));
     } catch {}
+    setRestored(true);
   }, [choose]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ branch, level, history })); } catch {}
-  }, [branch, level, history]);
+    if (!restored) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level, history })); } catch {}
+  }, [restored, level, history]);
 
   const openReceipt = useCallback(
     (celebrate: boolean, golden: boolean) => {
@@ -452,12 +392,11 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
     const p = pending.current;
     if (!p) return;
     pending.current = null;
-    setCurrent(p.idea);
-    setReceipt({ idea: p.idea, golden: p.golden, branch, at: new Date(), spin: spins + 1 });
+    setReceipt({ idea: p.idea, no: projects.length - projects.indexOf(p.idea), golden: p.golden, at: new Date() }); // the owner's first project is No. 1
     setHistory((h) => [p.idea.id, ...h.filter((id) => id !== p.idea.id)].slice(0, 12));
     setSpins((n) => n + 1);
     openReceipt(true, p.golden);
-  }, [branch, spins, openReceipt]);
+  }, [projects, openReceipt]);
 
   const onReelStop = useCallback(() => {
     sfx("stop");
@@ -467,9 +406,10 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
 
   const spin = useCallback(() => {
     if (busy) return;
-    const next = pickNext(pool, current, history.slice(0, 6));
+    const next = pickNext(pool, history);
     if (!next) return;
     sfx("pull");
+    if (next.image) new Image().src = next.image; // ready by the time the page opens
     pending.current = { idea: next, golden: Math.random() < GOLDEN_ODDS, reelsLeft: 1 };
     setReceipt(null);
 
@@ -479,26 +419,26 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
     }
     setSpinTo(next);
     setPhase("spinning");
-  }, [busy, current, pool, history, reduced, finish, sfx]);
+  }, [busy, pool, history, reduced, finish, sfx]);
 
   const spinning = phase === "spinning" && !!spinTo;
-  const lcdIdle: [string, string] = phase === "idle"
-    ? [`${branch.toUpperCase()}: ${level === "mini" ? "MINI" : "MAJOR"} IDEA`, "PRESS RED BUTTON"]
-    : wrap16(current.title);
+  const lcdIdle: [string, string] = receipt
+    ? wrap16(receipt.idea.title)
+    : [`${level.toUpperCase()} PROJECTS`, pool.length ? "PRESS RED BUTTON" : "COMING SOON"];
 
   // ─── The jumper wire: drag its end into a socket, or tap a socket
   const scene = useRef<SVGSVGElement>(null);
   const [plug, setPlug] = useState<{ x: number; y: number } | null>(null); // only set while moving
   const [touchedWire, setTouchedWire] = useState(false);
-  const socket = { x: SOCKET_X, y: socketY(BRANCHES.indexOf(branch)) };
+  const socket = socketOf(level);
   const end = plug ?? socket;
 
-  const plugInto = (b: Branch, from?: { x: number; y: number }) => {
-    const to = { x: SOCKET_X, y: socketY(BRANCHES.indexOf(b)) };
+  const plugInto = (l: Level, from?: { x: number; y: number }) => {
+    const to = socketOf(l);
     setTouchedWire(true);
     sfx("stop");
     buzz(12);
-    choose(b, level);
+    choose(l);
     if (reduced || !from) { setPlug(null); return; }
     animate(0, 1, {
       type: "spring", stiffness: 420, damping: 24,
@@ -524,7 +464,7 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
     if (!dragging.current) return;
     dragging.current = false;
     const at = toScene(e);
-    const nearest = BRANCHES.reduce((best, b, i) => (Math.abs(socketY(i) - at.y) < Math.abs(socketY(BRANCHES.indexOf(best)) - at.y) ? b : best), branch);
+    const nearest = LEVELS.reduce<Level>((best, { id }) => (Math.abs(socketOf(id).y - at.y) < Math.abs(socketOf(best).y - at.y) ? id : best), level);
     plugInto(nearest, at);
   };
   const wirePath = `M${WIRE_START.x} ${WIRE_START.y}C${WIRE_START.x + 50} ${WIRE_START.y - 60} ${end.x - 110} ${end.y} ${end.x - 44} ${end.y}H${end.x}`; // ends with a level stretch, so it enters the plug dead centre
@@ -541,24 +481,28 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
 
         <div className="bench-lcd-wrap">
           <img src="/categories/displays.webp" alt="" className="w-full block" draggable={false} />
-          {spinTo || current ? <Lcd idle={lcdIdle} idea={spinTo ?? current} spinning={spinning} onDone={onReelStop} /> : null}
+          <Lcd idle={lcdIdle} idea={spinTo} spinning={spinning} onDone={onReelStop} />
         </div>
 
-        {/* Breadboard strip with one socket per branch, labelled on masking tape */}
+        {/* Breadboard strip with a socket for each side, labelled on masking tape */}
         <div aria-hidden className="bench-strip" />
-        {BRANCHES.map((b, i) => (
+        {LEVELS.map(({ id, label, who }, i) => (
           <button
-            key={b}
+            key={id}
             type="button"
             disabled={busy}
-            aria-pressed={branch === b}
-            aria-label={`Branch ${b}`}
-            onClick={() => branch !== b && plugInto(b, socket)}
+            aria-pressed={level === id}
+            aria-label={`${label} projects (${who})`}
+            onClick={() => level !== id && plugInto(id, socket)}
             className="bench-socket disabled:cursor-wait"
             style={{ top: `${(socketY(i) / 480) * 100}%` }}
           >
             <span aria-hidden className="bench-hole" />
-            <span className={`bench-tape ${marker.className}`} style={{ rotate: `${[-2, 1.5, -1, 2, -1.5][i]}deg` }}>{b}</span>
+            {/* The pen note hangs under the tape, so the tape itself stays level with the hole */}
+            <span className="relative">
+              <span className={`bench-tape block ${marker.className}`} style={{ rotate: `${[-2, 1.5][i]}deg` }}>{id.toUpperCase()}</span>
+              <span className="bench-who">{who}</span>
+            </span>
           </button>
         ))}
 
@@ -622,32 +566,21 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
 
         {/* Pen notes */}
         <p aria-hidden className="bench-note" style={{ left: "2%", top: "-1%", rotate: "-3deg" }}>{NOTES[spins % NOTES.length]}</p>
-        <p aria-hidden className="bench-note" style={{ left: "63%", top: "-1%", rotate: "-2deg" }}>{touchedWire ? "nice! now press red" : "1. drag wire to branch"}</p>
-        <p aria-hidden className="bench-note" style={{ left: "0%", top: "13%", rotate: "-6deg" }}>3. press!</p>
+        <p aria-hidden className="bench-note" style={{ left: "63%", top: "-1%", rotate: "-2deg" }}>{touchedWire ? "nice! now press red" : "1. drag wire to pick"}</p>
+        <p aria-hidden className="bench-note" style={{ left: "0%", top: "13%", rotate: "-6deg" }}>2. press!</p>
         <svg aria-hidden viewBox="0 0 40 70" className="bench-arrow" fill="none"><path d="M12 3C2 26 24 40 24 66M24 66l-8-11M24 66l8-11" stroke="#16233A" strokeWidth="2.4" strokeLinecap="round" /></svg>
 
         {/* The real red button on the Arduino photo */}
         <button
           type="button"
           onClick={spin}
-          disabled={busy}
+          disabled={busy || pool.length === 0}
           aria-label={spins === 0 ? "Press the red button to get a project idea" : "Press the red button again"}
           className="bench-reset"
           style={{ left: `${(RESET.x / 480) * 100}%`, top: `${(RESET.y / 480) * 100}%` }}
         >
-          {spins === 0 && !busy && <span aria-hidden className="bench-reset-ring route-now" />}
+          {spins === 0 && !busy && pool.length > 0 && <span aria-hidden className="bench-reset-ring route-now" />}
         </button>
-      </div>
-
-      {/* Mini or major: circle one, like on a form */}
-      <div role="group" aria-label="Project size" className={`relative mt-1 flex items-center justify-center gap-5 ${pen.className}`}>
-        <span aria-hidden className="bench-note-inline">2.</span>
-        {(["mini", "major"] as const).map((l) => (
-          <button key={l} type="button" disabled={busy} aria-pressed={level === l} onClick={() => choose(branch, l)} className="relative h-11 px-5 text-[24px] font-bold text-[var(--ink)] disabled:cursor-wait">
-            {level === l && <PenCircle />}
-            {l === "mini" ? "mini project" : "major project"}
-          </button>
-        ))}
       </div>
 
       </div>
@@ -664,7 +597,7 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
             transition={{ type: "spring", stiffness: 300, damping: 22 }}
           >
             <button type="button" onClick={() => openReceipt(false, false)} aria-label={`Open idea: ${receipt.idea.title}`} className={`nb-stub ${pen.className} ${receipt.golden ? "nb-stub-gold" : ""}`}>
-              <span className="block text-[17px] font-bold leading-none opacity-70">No. {pad(receipt.idea.id)} · tap to open</span>
+              <span className="block text-[17px] font-bold leading-none opacity-70">No. {pad(receipt.no)} · tap to open</span>
               <span className={`block mt-1 text-[19px] leading-tight truncate ${marker.className}`}>{receipt.idea.title}</span>
             </button>
           </motion.div>
@@ -673,7 +606,7 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">
-        {phase === "open" && receipt ? `Your idea: ${receipt.idea.title}. ${receipt.idea.pitch}` : ""}
+        {phase === "open" && receipt ? `Your idea: ${receipt.idea.title}. ${receipt.idea.description}` : ""}
       </p>
 
       {spins >= 8 && (
@@ -688,12 +621,9 @@ export default function IdeaMachine({ storeOpen = true }: { storeOpen?: boolean 
           <NotebookOverlay
             key="receipt"
             receipt={receipt}
-            storeOpen={storeOpen}
             reduced={reduced}
             bits={bits}
             burst={burst}
-            ticked={ticks[receipt.idea.id] ?? []}
-            onTick={(part) => setTicks((t) => { const cur = t[receipt.idea.id] ?? []; return { ...t, [receipt.idea.id]: cur.includes(part) ? cur.filter((x) => x !== part) : [...cur, part] }; })}
             onClosed={() => setPhase("stub")}
           />
         )}

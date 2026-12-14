@@ -1,17 +1,19 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
+import Navbar from "@/components/Navbar";
 import { SubmitForm } from "./SubmitForm";
 
 export const metadata = {
   title: "Submit a Project Request — SRC e-solutions",
 };
 
-// Focus mode: no tab bar here (see BottomTabBar), just a way out.
+// Phones: no dock here (see BottomTabBar), the form has its own pinned buttons. The X is the way out.
 export default function SubmitPage() {
   return (
-    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint">
-      <header className="max-w-2xl mx-auto px-6 h-14 flex items-center justify-between">
+    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint md:pt-14">
+      <Navbar active="/submit" />
+      <header className="md:hidden px-6 h-14 flex items-center justify-between">
         <Link href="/" className="flex items-baseline gap-1 select-none">
           <span className="font-display text-xl font-extrabold text-[var(--ink)]">SRC</span>
           <span className="text-base text-[var(--mute)] tracking-tight">e-solutions</span>

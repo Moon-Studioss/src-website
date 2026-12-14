@@ -20,6 +20,7 @@ export function LoginForm() {
 
     if (result.success) {
       router.push("/x9");
+      router.refresh(); // the admin frame was drawn logged out, without the storage numbers
     } else {
       setError(result.error || "Login failed");
       setLoading(false);

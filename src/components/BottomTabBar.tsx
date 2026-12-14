@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Home, ShoppingBag, Plus, MapPin, LayoutGrid } from "lucide-react";
+import { Home, ShoppingBag, Plus, MapPin } from "lucide-react";
+import type { Section } from "@/lib/store";
+import { PrintIcon } from "./PrintIcon";
 
 // App-style navigation for phones. Hides while scrolling down, returns on
 // scroll up or at the page bottom. Hidden on /submit (form = focus mode), shown on /submitted.
-export function BottomTabBar({ hideStore = false }: { hideStore?: boolean }) {
+// Store pages render their own (StoreDock), because only they know which `section` a category is in.
+export function BottomTabBar({ section }: { section?: Section }) {
   const pathname = usePathname() ?? "/";
   const [hidden, setHidden] = useState(false);
   const lastY = useRef(0);
@@ -32,24 +35,25 @@ export function BottomTabBar({ hideStore = false }: { hideStore?: boolean }) {
     setHidden(false);
   }
 
-  if (pathname === "/submit") return null;
+  if (pathname === "/submit" || (!section && pathname.startsWith("/store"))) return null;
 
-  // Left and right groups flank a fixed-width centre, so + stays exactly in the
-  // middle even when the Store tab is hidden.
+  // Left and right groups flank a fixed-width centre, so + stays exactly in the middle.
   const left = [
     { href: "/", label: "Home", icon: Home, active: pathname === "/" },
-    ...(hideStore ? [] : [{ href: "/store", label: "Store", icon: ShoppingBag, active: pathname.startsWith("/store") }]),
+    { href: "/store", label: "Store", icon: ShoppingBag, active: section === "parts" },
   ];
   const right = [
+    { href: "/store?s=3d", label: "Printables", icon: PrintIcon, active: section === "3d" },
     { href: "/status", label: "Track", icon: MapPin, active: pathname.startsWith("/status") },
-    { href: "/#work", label: "Work", icon: LayoutGrid, active: false },
   ];
 
-  const tab = ({ href, label, icon: Icon, active }: (typeof left)[number]) => (
+  const tab = ({ href, label, icon: Icon, active }: (typeof left | typeof right)[number]) => (
     <li key={label} className="flex-1">
       <Link
         href={href}
         aria-current={active ? "page" : undefined}
+        // Next leaves the scroll position alone when the link is the page you are on
+        onClick={active ? () => window.scrollTo({ top: 0 }) : undefined}
         className="press flex flex-col items-center justify-end gap-1 pb-2 h-full text-[11px] font-medium"
         style={{ color: active ? "var(--ink)" : "var(--mute)" }}
       >
@@ -85,7 +89,7 @@ export function BottomTabBar({ hideStore = false }: { hideStore?: boolean }) {
             >
               <Plus size={24} strokeWidth={2.6} />
             </span>
-            Submit
+            Build
           </Link>
           <ul className="flex flex-1 h-full items-end">{right.map(tab)}</ul>
         </div>

@@ -1,18 +1,23 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { requests, attachments } from "@/lib/db/schema";
+import { requests, attachments, products } from "@/lib/db/schema";
 import { generateRefCode } from "@/lib/utils/helpers";
-import { or, eq, gte, and } from "drizzle-orm";
+import { or, eq, gte, and, inArray, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { UTApi } from "uploadthing/server";
 import { sendEmail, newRequestAlert, requestConfirmation } from "@/lib/email";
+import { cleanRequest } from "@/lib/request";
+import { isStamped, type StampedFile } from "@/lib/upload-sign";
 
 export type SubmitResult =
   | { success: true; refCode: string }
   | { success: false; error: string };
 
-export async function submitProjectRequest(formData: any): Promise<SubmitResult> {
+export async function submitProjectRequest(input: unknown): Promise<SubmitResult> {
+  const checked = cleanRequest(input);
+  if ("error" in checked) return { success: false, error: checked.error! };
+  const { data, files } = checked;
   try {
     // ── 4-month cooldown check ──────────────────────────────────────
     const fourMonthsAgo = new Date();
@@ -24,8 +29,8 @@ export async function submitProjectRequest(formData: any): Promise<SubmitResult>
       .where(
         and(
           or(
-            eq(requests.phone, formData.phone),
-            eq(requests.email, formData.email.toLowerCase())
+            eq(requests.phone, data.phone),
+            eq(requests.email, data.email)
           ),
           gte(requests.createdAt, fourMonthsAgo)
         )
@@ -48,65 +53,51 @@ export async function submitProjectRequest(formData: any): Promise<SubmitResult>
 
     const refCode = generateRefCode();
 
-    const [newRequest] = await db.insert(requests).values({
-      refCode,
-      studentName: formData.studentName,
-      college: formData.college,
-      phone: formData.phone,
-      whatsapp: formData.whatsapp || formData.phone,
-      email: formData.email.toLowerCase(),
-      category: formData.category,
-      title: formData.title,
-      description: formData.description,
-      deliverable: formData.deliverable,
-      techNotes: formData.techNotes || null,
-      branchAnswers: formData.branchAnswers || {},
-      deadline: formData.deadline,
-      budgetBand: formData.budgetBand,
-      extraNotes: formData.extraNotes || null,
-    }).returning({ id: requests.id });
+    const [newRequest] = await db.insert(requests).values({ refCode, ...data }).returning({ id: requests.id });
 
-    if (formData.files && formData.files.length > 0) {
-      await db.insert(attachments).values(
-        formData.files.map((file: any) => ({
-          requestId: newRequest.id,
-          storageKey: file.key ?? file.url,
-          fileUrl: file.url,
-          fileName: file.name,
-          sizeBytes: file.size,
-        }))
-      );
-    }
+    if (files.length) await db.insert(attachments).values(files.map((file) => ({ requestId: newRequest.id, ...file })));
 
     // ── Emails (Resend): alert to the owner + confirmation to the student.
     // Sent after the response so the student never waits on email.
-    const email = formData.email.toLowerCase();
     after(() =>
       Promise.all([
-        sendEmail({ to: process.env.OWNER_EMAIL ?? "", ...newRequestAlert({ ...formData, refCode, email }) }),
-        sendEmail({ to: email, ...requestConfirmation({ refCode, studentName: formData.studentName, title: formData.title }) }),
+        sendEmail({ to: process.env.OWNER_EMAIL ?? "", ...newRequestAlert({ ...data, refCode }) }),
+        sendEmail({ to: data.email, ...requestConfirmation({ refCode, studentName: data.studentName, title: data.title }) }),
       ])
     );
 
     return { success: true, refCode };
-  } catch (error: any) {
+  } catch (error) {
+    // The reason stays in our log: a database error names tables and columns, and repeats what the student typed
     console.error("Submission failed:", error);
-    console.error("Error Code:", error.code);
-    console.error("Error Detail:", error.detail);
-    console.error("Error Message:", error.message);
-    return { success: false, error: error.message || "Failed to submit request" };
+    return { success: false, error: "We couldn't save your request. Please try again in a minute." };
   }
 }
 
 // Student pressed the cross on a file they just uploaded: delete it from storage.
-// Only files that no request has claimed yet can go, so this can't be used to wipe a submitted attachment.
-export async function discardUpload(storageKey: string): Promise<void> {
-  if (typeof storageKey !== "string" || !storageKey) return;
+// Only a file with our stamp (lib/upload-sign.ts) that no request has claimed yet can go, so this can't be used
+// to wipe project photos, store photos or a submitted attachment.
+export async function discardUpload(file: StampedFile): Promise<void> {
+  if (!isStamped(file)) return;
   try {
-    const [claimed] = await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1);
+    const [claimed] = await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.storageKey, file.key)).limit(1);
     if (claimed) return;
-    await new UTApi().deleteFiles(storageKey);
+    await new UTApi().deleteFiles(file.key);
   } catch (e) {
     console.error("discardUpload failed:", e);
+  }
+}
+
+// A cart was sent to WhatsApp: +1 order for each product in it. Feeds "Popular right now" (popularProducts in lib/store.ts).
+// ponytail: public and not rate limited, so someone could inflate a count; it only changes what is shown first. Count confirmed orders in the admin if it gets abused.
+export async function recordOrder(productIds: string[]): Promise<void> {
+  if (!Array.isArray(productIds)) return;
+  const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const ids = [...new Set(productIds)].filter((id) => typeof id === "string" && uuid.test(id)).slice(0, 100);
+  if (!ids.length) return;
+  try {
+    await db.update(products).set({ orderCount: sql`${products.orderCount} + 1` }).where(inArray(products.id, ids));
+  } catch (e) {
+    console.error("recordOrder failed:", e); // never in the way of the order itself
   }
 }

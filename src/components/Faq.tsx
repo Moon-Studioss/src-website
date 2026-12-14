@@ -11,7 +11,7 @@ const FAQ = [
 
 export default function Faq() {
   return (
-    <section className="py-16 md:py-20 bg-[var(--paper-2)] border-y border-[var(--rule)]">
+    <section className="py-16 md:py-20">
       <div className="max-w-3xl mx-auto px-4 md:px-6">
         <h2 className="font-display text-3xl md:text-4xl font-extrabold text-[var(--ink)] mb-6">Questions students ask</h2>
         <div className="flex flex-col gap-2">

@@ -1,12 +1,11 @@
 import { db, withRetry } from "@/lib/db";
 import { products, productCategories } from "@/lib/db/schema";
 import { asc } from "drizzle-orm";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { getSettings } from "@/app/x9/settings-actions";
+import { getSettings } from "@/lib/settings";
 import { pickTileImages } from "@/lib/store";
 import { StoreProvider } from "./StoreContext";
-import { StoreHeader } from "./StoreHeader";
+import { StoreDock, StoreHeader } from "./StoreHeader";
 import { FlipHint } from "./FlipHint";
 import { Cart } from "./Cart";
 import { ConstructionPopup } from "@/components/ConstructionPopup";
@@ -29,9 +28,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   ]);
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] pt-14 md:pt-0">
-      {/* Desktop has no navbar here: the logo lives in the store header instead */}
-      <div className="md:hidden"><Navbar hideStore={false} /></div>
+    <div className="min-h-screen bg-[var(--paper)] md:pt-14">
       {/* Picked here, on the server, once per page load: a refresh re-rolls each category's tile photo, with no hydration mismatch */}
       <StoreProvider ordersClosed={settings.isStoreUnderConstruction} products={allProducts} categories={allCategories} tileImages={pickTileImages(allCategories, allProducts)}>
         <StoreHeader />
@@ -42,8 +39,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         <Cart />
         <ProductPopup />
         {settings.isStoreUnderConstruction && <ConstructionPopup title="Orders Paused" text="Ordering is not available right now. Please try again later." bold />}
+        <Footer />
+        <StoreDock />
       </StoreProvider>
-      <Footer />
     </div>
   );
 }

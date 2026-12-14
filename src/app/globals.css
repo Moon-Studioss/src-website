@@ -191,6 +191,30 @@ html::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Sideways product rows: an edge fades out while there are more products past it (store/ShopFront.tsx Row).
+   A row that fits has nothing to scroll, so the timeline is idle and nothing fades. */
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-l { from { --fade-l: 0px; } to { --fade-l: var(--fade); } }
+@keyframes fade-r { from { --fade-r: var(--fade); } to { --fade-r: 0px; } }
+.fade-edges {
+  --fade: 3rem;
+  scroll-padding-inline: var(--fade); /* cards stop clear of the fade */
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+}
+@media (min-width: 768px) { .fade-edges { --fade: 6rem; } }
+@supports (animation-timeline: scroll()) {
+  .fade-edges {
+    animation: fade-l 1ms linear both, fade-r 1ms linear both; /* scroll drives it; without a duration it jumps to the end */
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%;
+  }
+}
+/* Firefox: the right edge always fades, with room at the end for the last card to scroll clear of it */
+@supports not (animation-timeline: scroll()) {
+  .fade-edges { --fade-r: var(--fade); padding-right: var(--fade); }
+}
+
 /* Press feedback for tappable things */
 .press { transition: transform 120ms ease; }
 .press:active { transform: scale(0.97); }
@@ -234,16 +258,17 @@ html::-webkit-scrollbar { display: none; }
 .bench-lcd span { display: block; height: 10.4cqw; font-size: 10.6cqw; line-height: 10.4cqw; letter-spacing: 1.72cqw; }
 
 /* Breadboard strip + sockets */
-.bench-strip { position: absolute; left: 63%; top: 6.5%; width: 8.5%; height: 45.5%; border-radius: 3px; background: #EFEBE2; box-shadow: 0 4px 5px rgb(22 35 58 / .28), inset 0 0 0 1px #D8D2C4; }
-.bench-socket { position: absolute; left: 63%; width: 36%; height: 9.6%; translate: 0 -50%; display: flex; align-items: center; gap: 12%; padding-left: 1.3%; border-radius: 4px; }
+.bench-strip { position: absolute; left: 63%; top: 11%; width: 8.5%; height: 36.5%; border-radius: 3px; background: #EFEBE2; box-shadow: 0 4px 5px rgb(22 35 58 / .28), inset 0 0 0 1px #D8D2C4; }
+.bench-socket { position: absolute; left: 63%; width: 36%; height: 16%; translate: 0 -50%; display: flex; align-items: center; gap: 12%; padding-left: 1.3%; border-radius: 4px; }
 .bench-socket:focus-visible, .bench-reset:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .bench-hole { width: 8%; aspect-ratio: 1; flex: none; margin-left: 6%; border-radius: 1px; background: #1B1E25; box-shadow: inset 0 1px 2px #000; }
 .bench-tape {
   padding: 2px 10px 1px; background: rgb(240 226 186 / .92); color: var(--ink);
-  font-size: clamp(13px, 3.6cqw, 17px); line-height: 1.25; box-shadow: 0 1px 2px rgb(22 35 58 / .25);
+  font-size: clamp(17px, 5cqw, 24px); line-height: 1.25; box-shadow: 0 1px 2px rgb(22 35 58 / .25);
   clip-path: polygon(0 0, 2% 25%, 0 50%, 2% 75%, 0 100%, 100% 100%, 98% 75%, 100% 50%, 98% 25%, 100% 0);
 }
 .bench-socket[aria-pressed="true"] .bench-tape { background: var(--hi); }
+.bench-who { position: absolute; left: 10px; top: 100%; margin-top: 2px; font-size: clamp(15px, 4.2cqw, 20px); font-weight: 700; line-height: 1; white-space: nowrap; }
 
 /* Wires */
 .bench-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -253,7 +278,6 @@ html::-webkit-scrollbar { display: none; }
 
 /* Pen notes */
 .bench-note { position: absolute; font-size: clamp(15px, 4.6cqw, 23px); font-weight: 700; line-height: 1; color: var(--ink); white-space: nowrap; pointer-events: none; }
-.bench-note-inline { font-size: 24px; font-weight: 700; color: var(--ink); }
 .bench { container-type: inline-size; }
 .bench-arrow { position: absolute; left: 1.16%; top: 20.4%; width: 8%; pointer-events: none; }
 
@@ -441,16 +465,45 @@ html::-webkit-scrollbar { display: none; }
 .press:active { transform: scale(.95); }
 @media (prefers-reduced-motion: reduce) { .pop { animation: none; } .press:hover, .press:active { transform: none; } }
 
-/* Paper-slip button (landing nav CTA) */
-/* Main CTA (navbar "Submit project"): plain yellow pill, same shape as the hero's outline pill */
-.paper-btn {
-  background: var(--hi); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 999px;
-  transition: background-color .15s ease, translate .15s ease;
+/* Sort menu (store/CatalogView.tsx): our own arrow everywhere. Browsers that can style the open list
+   get one that matches the site; the others show their usual list. */
+.sort-select { appearance: none; }
+@supports (appearance: base-select) {
+  .sort-select, .sort-select::picker(select) { appearance: base-select; }
+  .sort-select {
+    display: block; line-height: 2.375rem; /* pill height less its border, so the value sits in the middle */
+    overflow: clip; overflow-clip-margin: content-box; /* on tiny phones a long value stops before the arrow */
+  }
+  .sort-select::picker-icon { display: none; }
+  .sort-select::picker(select) {
+    position-area: block-end span-inline-start;
+    margin-top: 8px; padding: 6px; border: 1px solid var(--rule); border-radius: 16px;
+    background: #fff; color: var(--ink); box-shadow: 0 18px 40px -16px rgb(22 35 58 / .35);
+  }
+  .sort-select option { line-height: 1.25rem; padding: 10px 12px; border-radius: 10px; font-weight: 500; cursor: pointer; outline: none; }
+  .sort-select option:hover, .sort-select option:focus-visible { background: var(--paper-2); }
+  .sort-select option:checked { background: var(--hi-soft); font-weight: 700; }
+  .sort-select option::checkmark { order: 1; margin-left: auto; padding-left: 16px; }
 }
-.paper-btn:hover { background: #FFC81F; translate: 0 -1px; }
-.paper-btn:active { translate: 0 1px; }
-.paper-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .paper-btn { transition: none; } .paper-btn:hover, .paper-btn:active { translate: none; } }
+
+/* Two-handle price slider (store/PriceFilter.tsx): two native range inputs on one line. Only their handles take the pointer. */
+.price-range { position: relative; height: 32px; cursor: pointer; }
+.price-track { position: absolute; inset: 13px 11px; height: 6px; border-radius: 99px; background: var(--rule); pointer-events: none; }
+.price-track > span { position: absolute; inset-block: 0; border-radius: 99px; background: var(--hi); }
+.price-range input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; pointer-events: none; outline: none; }
+.price-range input::-webkit-slider-runnable-track { background: none; }
+.price-range input::-moz-range-track { background: none; }
+.price-range input::-webkit-slider-thumb {
+  appearance: none; pointer-events: auto; cursor: grab; box-sizing: border-box; width: 22px; height: 22px;
+  border: 2px solid var(--ink); border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(22 35 58 / .22); transition: box-shadow 150ms ease;
+}
+.price-range input::-moz-range-thumb {
+  pointer-events: auto; cursor: grab; box-sizing: border-box; width: 22px; height: 22px;
+  border: 2px solid var(--ink); border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(22 35 58 / .22);
+}
+.price-range input::-webkit-slider-thumb:hover, .price-range input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(255 212 59 / .45); }
+.price-range input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 6px rgb(255 212 59 / .45); }
+.price-range input:active::-webkit-slider-thumb { cursor: grabbing; }
 
 /* Wrench that tightens a bolt: tilt, snap back, pause */
 @keyframes wrench-turn { 0%, 55%, 100% { transform: rotate(0); } 15% { transform: rotate(-28deg); } 30% { transform: rotate(14deg); } 42% { transform: rotate(-8deg); } }

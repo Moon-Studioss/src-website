@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingBag, Package, X } from "lucide-react";
 import Link from "next/link";
+import { recordOrder } from "@/app/actions";
 import { formatPrice } from "@/lib/utils/helpers";
 import { orderCode, orderMessage, whatsappLink } from "@/lib/store";
 import { useStore, WHATSAPP_NUMBER } from "./StoreContext";
@@ -32,9 +33,13 @@ export function Cart() {
   }, [pin]);
   const pinState = !pin ? "missing" : pinCheck?.pin !== pin ? "checking" : pinCheck.valid === false ? "bad" : "ok"; // lookup down (valid null) lets the order through
   const ready = details.name.trim().length > 1 && details.address.trim().length > 7 && pinState === "ok";
+  const counted = useRef(new Set<string>()); // pressing Send again for the same cart is not another order
   const send = () => {
     if (ordersClosed || !WHATSAPP_NUMBER || !ready) return;
     window.open(whatsappLink(WHATSAPP_NUMBER, orderMessage(lines, details, orderCode())), "_blank", "noopener");
+    const fresh = lines.map((l) => l.product.id).filter((id) => !counted.current.has(id));
+    fresh.forEach((id) => counted.current.add(id));
+    if (fresh.length) startTransition(() => recordOrder(fresh).catch(() => {}));
   };
 
   return (
@@ -47,16 +52,13 @@ export function Cart() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             onClick={() => setCartOpen(true)}
-            className="fixed z-40 left-4 right-4 md:left-auto md:right-6 md:w-96 bottom-[calc(var(--tab-h)+env(safe-area-inset-bottom,0px)+12px)] md:bottom-6 h-14 rounded-2xl bg-[var(--ink)] text-white px-5 flex items-center justify-between font-semibold ring-1 ring-white/25"
-            style={{ boxShadow: "0 16px 32px -16px rgb(22 35 58 / .7)" }}
+            aria-label={`View cart, ${count} item${count === 1 ? "" : "s"}, ${formatPrice(total)}`}
+            className="fixed z-40 right-4 md:right-6 bottom-[calc(var(--tab-h)+env(safe-area-inset-bottom,0px)+16px)] md:bottom-6 grid h-15 w-15 place-items-center rounded-full border-2 border-[var(--paper)] bg-[var(--ink)] text-white shadow-[0_16px_32px_-12px_rgb(22_35_58/.7)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--hi)]"
           >
-            <span className="flex items-center gap-3">
-              <motion.span key={bump} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="grid place-items-center w-8 h-8 rounded-full bg-[var(--hi)] text-[var(--ink)] text-sm font-bold">
-                {count}
-              </motion.span>
-              {formatPrice(total)}
-            </span>
-            <span className="inline-flex items-center gap-1.5">View cart <ShoppingBag size={18} /></span>
+            <ShoppingBag size={24} aria-hidden />
+            <motion.span key={bump} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full border-2 border-[var(--paper)] bg-[var(--hi)] px-1 text-xs font-bold text-[var(--ink)] tabular">
+              {count}
+            </motion.span>
           </motion.button>
         )}
       </AnimatePresence>

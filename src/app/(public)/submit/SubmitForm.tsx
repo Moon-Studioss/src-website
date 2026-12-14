@@ -49,7 +49,7 @@ export function SubmitForm() {
     onUploadProgress: setUploadPct,
     onClientUploadComplete: (res) => {
       if (res?.[0]) {
-        updateForm("files", [{ key: res[0].key, url: res[0].url, name: res[0].name, size: res[0].size }]);
+        updateForm("files", [res[0].serverData]); // with the stamp the server asks for (lib/upload-sign.ts)
         setFileError(null);
       }
     },
@@ -527,7 +527,7 @@ export function SubmitForm() {
                   <div key={i} className="flex justify-between items-center p-3 border bg-white text-sm" style={{ borderColor: "var(--rule)" }}>
                     <span className="truncate max-w-[80%] font-mono">{f.name}</span>
                     <button 
-                      onClick={() => { discardUpload(f.key); updateForm("files", formData.files.filter((_, idx) => idx !== i)); }}
+                      onClick={() => { discardUpload(f); updateForm("files", formData.files.filter((_, idx) => idx !== i)); }}
                       className="text-red-500 font-bold px-2 hover:bg-red-50 rounded"
                     >✕</button>
                   </div>

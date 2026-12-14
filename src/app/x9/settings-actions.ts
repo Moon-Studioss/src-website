@@ -1,63 +1,47 @@
 "use server";
 
-import { db, withRetry } from "@/lib/db";
-import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { settings } from "@/lib/db/schema";
+import { hashPassword } from "@/lib/password";
+import { getSettings } from "@/lib/settings";
 
-/**
- * Ensures a settings row exists and returns it.
- */
-export async function getSettings() {
-  let [currentSettings] = await withRetry(() => db.select().from(settings).limit(1));
-  if (!currentSettings) {
-    [currentSettings] = await withRetry(() =>
-      db.insert(settings).values({
-        adminPassword: process.env.ADMIN_PASSWORD!,
-        isUnderConstruction: false,
-        isStoreUnderConstruction: false,
-      }).returning()
-    );
-  }
-  return currentSettings;
+// Every function here can be called by anyone who knows the address, so each one checks the login first.
+
+export async function loadSettings() {
+  await requireAdmin();
+  return getSettings();
 }
 
-export async function saveAllSettings({ 
-  newPassword, 
-  isUnderConstruction, 
-  isStoreUnderConstruction,
-  autoDeleteTimer,
-  overdueDeleteTimer,
-  whatsappTemplate
-}: { 
-  newPassword?: string, 
-  isUnderConstruction: boolean, 
-  isStoreUnderConstruction?: boolean,
-  autoDeleteTimer: number,
-  overdueDeleteTimer: number,
-  whatsappTemplate?: string
-}) {
-  const currentSettings = await getSettings();
-  
-  const updates: any = {
-    isUnderConstruction,
-    isStoreUnderConstruction: isStoreUnderConstruction ?? false,
+type SettingsInput = {
+  newPassword?: string;
+  isUnderConstruction: boolean;
+  isStoreUnderConstruction: boolean;
+  autoDeleteTimer: number;
+  overdueDeleteTimer: number;
+  whatsappTemplate?: string;
+};
+
+/** Returns a message only when something needs fixing. */
+export async function saveAllSettings(input: SettingsInput): Promise<string | undefined> {
+  await requireAdmin();
+  const { newPassword, whatsappTemplate, autoDeleteTimer, overdueDeleteTimer } = input;
+  if (newPassword && newPassword.length < 10) return "Use at least 10 characters for the new password.";
+  // Both timers delete student requests, so a zero or a broken number must never get in
+  if (![autoDeleteTimer, overdueDeleteTimer].every((n) => Number.isInteger(n) && n > 0)) return "Choose a time from the list.";
+
+  const { id } = await getSettings();
+  await db.update(settings).set({
+    isUnderConstruction: !!input.isUnderConstruction,
+    isStoreUnderConstruction: !!input.isStoreUnderConstruction,
     autoDeleteTimer,
-    overdueDeleteTimer
-  };
-  
-  if (whatsappTemplate) {
-    updates.whatsappTemplate = whatsappTemplate;
-  }
-  
-  if (newPassword) {
-    updates.adminPassword = newPassword;
-  }
-  
-  await db.update(settings)
-    .set(updates)
-    .where(eq(settings.id, currentSettings.id));
-    
+    overdueDeleteTimer,
+    ...(whatsappTemplate && { whatsappTemplate }),
+    ...(newPassword && { adminPassword: await hashPassword(newPassword) }),
+  }).where(eq(settings.id, id));
+
   // Revalidate routes to immediately reflect changes
   revalidatePath("/", "layout");
   revalidatePath("/store");

@@ -37,10 +37,10 @@ export function percentOff(price: number, mrp: number | null): number {
   return mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 }
 
-// ─── Filter + sort (category page and search results) ────────────
+// ─── Filter + sort (shop front, category page and search results) ─
 export type Sort = "featured" | "newest" | "price-asc" | "price-desc" | "name";
-export type Filters = { inStockOnly: boolean; min: number | null; max: number | null; brands: string[]; sort: Sort };
-export const noFilters: Filters = { inStockOnly: false, min: null, max: null, brands: [], sort: "featured" };
+export type Filters = { inStockOnly: boolean; min: number | null; max: number | null; categories: string[]; brands: string[]; sort: Sort };
+export const noFilters: Filters = { inStockOnly: false, min: null, max: null, categories: [], brands: [], sort: "featured" };
 
 const byName = (a: Product, b: Product) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
 
@@ -51,6 +51,7 @@ export function filterSort(items: Product[], f: Filters): Product[] {
     (!f.inStockOnly || p.inStock) &&
     (min == null || p.price >= min) &&
     (max == null || p.price <= max) &&
+    (f.categories.length === 0 || (p.category != null && f.categories.includes(p.category))) &&
     (f.brands.length === 0 || (p.brand != null && f.brands.includes(p.brand)))
   );
   const cmp: Record<Sort, (a: Product, b: Product) => number> = {
@@ -64,6 +65,31 @@ export function filterSort(items: Product[], f: Filters): Product[] {
   return out.sort(cmp[f.sort]);
 }
 
+/** Round prices (₹) for the price slider: 0, then 1 / 1.5 / 2 / 3 / 4 / 5 / 7.5 steps, up to the highest price rounded up.
+ *  Even gaps in rupees would squash all the cheap parts into one corner. Nothing to slide when every price is the same. */
+export function priceStops(items: Pick<Product, "price">[]): number[] {
+  const prices = items.map((p) => p.price / 100);
+  const low = Math.min(...prices), high = Math.max(...prices);
+  if (!(low < high)) return [];
+  const half = Math.max(1, 10 ** Math.floor(Math.log10(high)) / 2); // 8,549 rounds up to 9,000 and 132 to 150
+  const top = Math.ceil(high / half) * half;
+  const stops = [0];
+  for (let d = 10; d < top; d *= 10)
+    for (const m of [1, 1.5, 2, 3, 4, 5, 7.5]) if (d * m > low && d * m < top) stops.push(d * m);
+  return [...stops, top];
+}
+
+/** "Popular right now": everything the owner featured, then in-stock products students order often, most ordered first.
+ *  ponytail: lifetime counts, so an old hit stays popular; keep dated orders in their own table if that starts to show. */
+export const OFTEN_ORDERED = 3; // orders before a product counts as popular on its own
+export function popularProducts(items: Product[]): Product[] {
+  const often = items
+    .filter((p) => !p.featured && p.inStock && p.orderCount >= OFTEN_ORDERED)
+    .sort((a, b) => b.orderCount - a.orderCount || byName(a, b))
+    .slice(0, 8);
+  return [...filterSort(items.filter((p) => p.featured), noFilters), ...often];
+}
+
 export function searchProducts(items: Product[], q: string): Product[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return items;
@@ -71,22 +97,6 @@ export function searchProducts(items: Product[], q: string): Product[] {
     const hay = [p.name, p.description, p.brand, p.sku, p.category].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   });
-}
-
-/** Search-box suggestions: the store's own matching products, best first (name starts with the
- *  query, then a name match, then in stock), capped at `max`. Empty query → none. */
-export function suggestProducts(items: Product[], q: string, max = 6): Product[] {
-  const query = q.trim().toLowerCase();
-  if (!query) return [];
-  const score = (p: Product) => {
-    const name = p.name.toLowerCase();
-    return (name.startsWith(query) ? 4 : 0) + (name.includes(query) ? 2 : 0) + (p.inStock ? 1 : 0);
-  };
-  return searchProducts(items, query)
-    .map((p) => ({ p, s: score(p) }))
-    .sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name))
-    .slice(0, max)
-    .map((x) => x.p);
 }
 
 // ─── Sections ────────────────────────────────────────────────────

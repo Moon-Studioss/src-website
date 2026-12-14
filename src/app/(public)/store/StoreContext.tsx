@@ -1,9 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { Product, ProductCategory } from "@/lib/db/schema";
-import { reconcileCart, type CartLine, type SavedLine } from "@/lib/store";
+import { reconcileCart, type CartLine, type SavedLine, type Section } from "@/lib/store";
 
 // No fallback: a wrong number would send real orders to a stranger. Missing = ordering switched off.
 export const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
@@ -14,6 +14,7 @@ type Persisted = { cart: SavedLine[]; details: Details; ready: boolean };
 type StoreCtx = {
   products: Product[];
   categories: ProductCategory[];
+  section: Section; // the part of the store this page is in: ?s=3d, or the section of the open category
   ordersClosed: boolean; // admin "Can't take orders now" switch
   tileImages: Record<string, string>; // category id -> random photo of one of its own products
   lines: CartLine[];
@@ -23,7 +24,7 @@ type StoreCtx = {
   changeQty: (product: Product, delta: number) => void;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
-  bump: number; // changes on every add, to animate the cart bar
+  bump: number; // changes on every add, to animate the count on the cart button
   flippedId: string | null; // one card flipped at a time, across the whole store
   setFlippedId: (id: string | null | ((id: string | null) => string | null)) => void;
   details: Details;
@@ -58,7 +59,10 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState(0);
   const [flippedId, setFlippedId] = useState<string | null>(null);
-  const popupSlug = useSearchParams().get("p");
+  const params = useSearchParams();
+  const popupSlug = params.get("p");
+  const pathname = usePathname();
+  const is3d = pathname === "/store" ? params.get("s") === "3d" : categories.find((c) => pathname === `/store/c/${c.slug}`)?.section === "3d";
   const pushed = useRef(false); // did we add a history entry for the popup? then Close = Back
 
   // Cart and delivery details survive a refresh. Read after hydration so server and client HTML match.
@@ -107,7 +111,7 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
   }, []);
 
   const value: StoreCtx = {
-    products, categories, tileImages, ordersClosed, lines, count, total, qtyOf, changeQty, cartOpen, setCartOpen, bump,
+    products, categories, section: is3d ? "3d" : "parts", tileImages, ordersClosed, lines, count, total, qtyOf, changeQty, cartOpen, setCartOpen, bump,
     flippedId, setFlippedId, details: saved.details, setDetails, popupSlug, openProduct, closeProduct,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

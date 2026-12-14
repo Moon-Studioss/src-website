@@ -3,6 +3,7 @@ import { UTApi } from "uploadthing/server";
 import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
+import { verifyAdminSession } from "@/lib/auth";
 
 export const metadata = {
   title: "Admin Dashboard — SRC e-solutions",
@@ -115,14 +116,15 @@ async function StorageWidget() {
   );
 }
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const loggedIn = await verifyAdminSession(); // the login page uses this layout too, and must not receive the storage numbers
   return (
     <AdminLayoutClient 
-      storageWidget={
+      storageWidget={loggedIn &&
         <Suspense fallback={<div className="w-5 h-5 rounded-full bg-gray-200 animate-pulse mr-6"></div>}>
           <StorageWidget />
         </Suspense>
