@@ -59,7 +59,7 @@ function SwipeDeck({ items }: { items: Project[] }) {
     setExitDir(dir);
     if (dir === 1) {
       setChosen(isKind(p.category) && p.category !== "model" ? KINDS[p.category] : p.title);
-      setTimeout(() => router.push(formHref(p.category)), reduced ? 0 : 450);
+      setTimeout(() => router.push(formHref(p)), reduced ? 0 : 450);
     }
     setTop((t) => t + 1);
   };
@@ -126,7 +126,7 @@ function SwipeDeck({ items }: { items: Project[] }) {
 // A card that opens the request form with its type picked. Outline drawn inside the edge, so a scrolling row can't cut it off.
 export function ProjectLink({ p, className = "" }: { p: Project; className?: string }) {
   return (
-    <Link href={formHref(p.category)} className={`block rounded-3xl transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ink)] ${className}`}>
+    <Link href={formHref(p)} className={`block rounded-3xl transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ink)] ${className}`}>
       <ProjectCard p={p} />
     </Link>
   );

@@ -86,6 +86,7 @@ export function SubmitForm() {
     branchAnswers: {} as Record<string, string>,
   });
 
+  const [loaded, setLoaded] = useState(false);
   const [usePhoneForWhatsApp, setUsePhoneForWhatsApp] = useState(true);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const datePickerRef = useRef<HTMLDivElement>(null);
@@ -131,25 +132,33 @@ export function SubmitForm() {
     // 2. Override with URL params if present
     const queryCategory = searchParams?.get("category");
     const queryTitle = searchParams?.get("title");
+    const queryDescription = searchParams?.get("description");
     
     let nextStep = 1;
     
     if (queryCategory) {
+      // Answers to another type's questions would be sent along unseen
+      if (queryCategory !== initialData.category) initialData.branchAnswers = {};
       initialData.category = queryCategory;
-      if (queryTitle) initialData.title = queryTitle;
+      if (queryTitle) initialData.title = queryTitle.toUpperCase(); // same as typing it in the box
+      if (queryDescription) initialData.description = queryDescription;
       nextStep = 2;
+      // Used once: with the project still in the address, a refresh would undo what the student changed
+      localStorage.setItem("src_form_draft", JSON.stringify(initialData));
+      window.history.replaceState(null, "", window.location.pathname);
     } else if (initialData.category) {
       nextStep = 2;
     }
 
     setFormData(initialData);
     setStep(nextStep);
+    setLoaded(true);
   }, [searchParams]);
 
   // Save to localStorage on change
   useEffect(() => {
-    localStorage.setItem("src_form_draft", JSON.stringify(formData));
-  }, [formData]);
+    if (loaded) localStorage.setItem("src_form_draft", JSON.stringify(formData)); // not before the draft is read, or the empty form replaces it
+  }, [formData, loaded]);
 
   const updateForm = (key: keyof typeof formData, value: any) => {
     setFormData((prev) => ({ ...prev, [key]: value }));

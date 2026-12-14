@@ -182,7 +182,6 @@ function NotebookOverlay({ receipt, reduced, bits, burst, onClosed }: {
   const [fit, setFit] = useState<{ s: number; h: number } | null>(null);
   const { idea, no, golden } = receipt;
   const side = LEVELS.find((l) => l.id === idea.level);
-  const buildHref = `${formHref(idea.category)}&title=${encodeURIComponent(idea.title)}`;
   const shareText = `Got this project idea from SRC e-solutions 👀\n\n${idea.title}: ${idea.description}\n\nSpin your own:`;
   const tilt = (no % 5) * 0.6 - 1.2; // each idea lands at its own slight angle
 
@@ -286,7 +285,7 @@ function NotebookOverlay({ receipt, reduced, bits, burst, onClosed }: {
                   <p className="mt-6 min-h-16 pr-28 text-[21px] font-bold leading-[1.15]">Like it? We&apos;ll build yours the same way.</p>
 
                   {/* The main action is a sticky note stuck on the page */}
-                  <Link href={buildHref} className={`nb-sticky ${marker.className}`}>
+                  <Link href={formHref(idea)} className={`nb-sticky ${marker.className}`}>
                     <span>Build this</span>
                     <span>for me</span>
                   </Link>

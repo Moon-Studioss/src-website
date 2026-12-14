@@ -25,8 +25,9 @@ export function pickNext<T extends { id: string }>(pool: T[], seen: string[], ra
   return from[Math.floor(rand() * from.length)];
 }
 
-/** Request form with this kind already picked */
-export const formHref = (kind: string) => `/submit?category=${isKind(kind) && kind !== "model" ? kind : "unsure"}`;
+/** Request form, already filled in with this project (SubmitForm.tsx reads it) */
+export const formHref = (p: { title: string; description: string; category: string }) =>
+  `/submit?${new URLSearchParams({ category: isKind(p.category) && p.category !== "model" ? p.category : "unsure", title: p.title, description: p.description })}`;
 
 export type ProjectInput = { level: string; title: string; description: string; category: string; tag: string; image: string };
 /** Photos are uploaded to UploadThing. Its own check is in lib/uploadthing.ts (projectPhoto); this one answers before anything is sent. */

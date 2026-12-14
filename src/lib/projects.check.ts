@@ -27,7 +27,9 @@ assert.equal(pickNext(ids(1), ["p0"])?.id, "p0");
 assert.equal(pickNext([], []), undefined);
 assert.deepEqual([tagOf({ tag: "Robotics", category: "iot" }), tagOf({ tag: null, category: "model" })], ["Robotics", "Working Model"]);
 
-// The request form has no "model" category
-assert.deepEqual([formHref("iot"), formHref("model"), formHref("nope")], ["/submit?category=iot", "/submit?category=unsure", "/submit?category=unsure"]);
+// Link to the request form: everything arrives as written, whatever the owner typed. The form has no "model" category.
+const sent = { title: "R&D + 50% = fun?", description: "Line 1\nतारा #2 & more", category: "iot" };
+assert.deepEqual(Object.fromEntries(new URL(formHref(sent), "https://x.y").searchParams), sent);
+assert.deepEqual(["model", "nope"].map((category) => new URL(formHref({ ...sent, category }), "https://x.y").searchParams.get("category")), ["unsure", "unsure"]);
 
 console.log("projects.check: ok");

@@ -1,12 +1,18 @@
 import { Plus } from "lucide-react";
 
-// TODO(client): confirm each answer matches what he actually offers.
+// Only what the site really does: names of form options, the budget list, "2–3 working days" (submitted/page.tsx) and the
+// 4-month rule (app/actions.ts). Change one there, change it here too.
+// TODO(client): source code, report and viva help. The answers stay open until he says what is always included.
 const FAQ = [
-  { q: "Do I get the source code?", a: "Tell us what you need in the form: source code, report, PPT or all three. We confirm exactly what you get before we start." },
-  { q: "Will you help me understand the project for my viva?", a: "Mention it in the form. We confirm what explanation and support are included when we discuss your project." },
-  { q: "How much does a project cost?", a: "It depends on the project and your deadline. Pick a budget range in the form, and we tell you the final price before any work starts." },
-  { q: "What if my deadline is very close?", a: "Submit anyway and set the real deadline. If we can't do it well in that time, we tell you honestly instead of rushing it." },
-  { q: "How do I know what's happening with my project?", a: "You get a reference code after submitting. Enter it on the Track page any time to see where your project is." },
+  { q: "I don't have a project idea. Can you still help?", a: "Yes. Press the red button at the top of this page and it picks an idea for you. Or choose “Not Sure Yet” in the form, then tell us your branch and what interests you." },
+  { q: "How much will my project cost?", a: "It depends on what you need and how soon you need it. The form has budget ranges from under ₹1,500 to over ₹10,000, and “Not sure yet” is fine too. We tell you the final price before any work starts." },
+  { q: "My review is in a few days. Is it too late?", a: "Send the form with your real deadline, as early as you can. We usually read requests within 2–3 working days. If there isn't time for the full project, we tell you honestly, and a demo version may still be possible." },
+  { q: "Do I get the source code, report and PPT?", a: "Write in the form which ones you need. We confirm exactly what you get, and the price, before we start." },
+  { q: "Will I be able to explain the project in my viva?", a: "Tell us in the form that you need it explained. Before we start, we agree on what explanation and support you get, so you know what to expect." },
+  { q: "My project is half done and not working. Can you fix it?", a: "Choose “Fix / modify an existing project” in the form. Tell us what works, what doesn't and what you used to build it. We check that first, then tell you if we can take it." },
+  { q: "Who buys the parts for a hardware project?", a: "You choose. Buy them yourself, or let us arrange them and we add the cost to your price. If you already have some parts, like an Arduino, list them in the form." },
+  { q: "What happens after I send the form?", a: "You get a reference code. If we can take your project, we call or WhatsApp you on the number you gave. Enter the code on the Track page any time to see where your project is." },
+  { q: "Can I change my request after sending it?", a: "Not on the website, so check everything before you send it. You can send one request every 4 months with the same phone number or email. If something changes, tell us when we contact you." },
 ];
 
 export default function Faq() {
