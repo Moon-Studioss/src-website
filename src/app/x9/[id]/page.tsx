@@ -2,7 +2,6 @@ import { db, withRetry } from "@/lib/db";
 import { requests, attachments } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { formatDaysLeft, CATEGORY_LABELS, BUDGET_LABELS } from "@/lib/utils/helpers";
 import { RequestDetailClient } from "./RequestDetailClient";
 import { getSettings } from "@/lib/settings";
 import { requireAdmin } from "@/lib/auth";

@@ -26,11 +26,11 @@ export const uploadRouter = {
     .middleware(adminOnly)
     .onUploadComplete(async ({ file }) => ({ url: file.ufsUrl })),
 
-  // Accepts 1 file only — max 1MB
+  // Accepts 1 file only, max 16MB (PPTs are big)
   projectFiles: f({
-    pdf:   { maxFileSize: "1MB", maxFileCount: 1 },
-    blob:  { maxFileSize: "1MB", maxFileCount: 1 },
-    image: { maxFileSize: "1MB", maxFileCount: 1 },
+    pdf:   { maxFileSize: "16MB", maxFileCount: 1 }, // same cap as pickFile in SubmitForm.tsx
+    blob:  { maxFileSize: "16MB", maxFileCount: 1 }, // DOC, PPT
+    image: { maxFileSize: "16MB", maxFileCount: 1 },
   })
     .middleware(async () => {
       // Public upload — no auth required (students submit without accounts)

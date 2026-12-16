@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatDaysLeft, getUrgency, CATEGORY_LABELS, STATUS_LABELS, BUDGET_LABELS } from "@/lib/utils/helpers";
+import { formatDaysLeft, getUrgency, LEVEL_LABELS, levelOf, STATUS_LABELS, BUDGET_LABELS, type Side } from "@/lib/utils/helpers";
 import { Trash2 } from "lucide-react";
 import { toggleStar, deleteRequest, deleteAllRejectedRequests, deleteAllCompletedRequests } from "./actions";
 
@@ -11,13 +11,16 @@ type RequestData = any; // We can type this strictly later if needed
 export function RequestListClient({ initialRequests, autoDeleteTimer }: { initialRequests: RequestData[], autoDeleteTimer: number }) {
   const [requests, setRequests] = useState<RequestData[]>(initialRequests);
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterSide, setFilterSide] = useState<"all" | Side>("all");
+  // The status chips and the list follow the chosen side
+  const sideRequests = requests.filter(req => filterSide === "all" || levelOf(req.category) === filterSide);
   const [searchQuery, setSearchQuery] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState<'rejected' | 'completed' | null>(null);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isDeletingAllCompleted, setIsDeletingAllCompleted] = useState(false);
 
-  const filtered = requests.filter(req => {
+  const filtered = sideRequests.filter(req => {
     if (filterStatus !== "all" && req.status !== filterStatus) return false;
     
     if (searchQuery) {
@@ -80,17 +83,44 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
   };
 
   const counts = {
-    new: requests.filter(r => r.status === "new").length,
-    reviewing: requests.filter(r => r.status === "reviewing").length,
-    accepted: requests.filter(r => r.status === "accepted").length,
-    in_progress: requests.filter(r => r.status === "in_progress").length,
-    completed: requests.filter(r => r.status === "completed").length,
-    rejected: requests.filter(r => r.status === "rejected").length,
-    all: requests.length,
+    new: sideRequests.filter(r => r.status === "new").length,
+    reviewing: sideRequests.filter(r => r.status === "reviewing").length,
+    accepted: sideRequests.filter(r => r.status === "accepted").length,
+    in_progress: sideRequests.filter(r => r.status === "in_progress").length,
+    completed: sideRequests.filter(r => r.status === "completed").length,
+    rejected: sideRequests.filter(r => r.status === "rejected").length,
+    all: sideRequests.length,
   };
 
   return (
     <div className="space-y-6">
+      {/* School (STEM) or college (ENG), then status */}
+      <div className="flex gap-2">
+        {([
+          { id: "all", label: "All", count: requests.length },
+          { id: "stem", label: LEVEL_LABELS.stem, count: requests.filter(r => levelOf(r.category) === "stem").length },
+          { id: "eng", label: LEVEL_LABELS.eng, count: requests.filter(r => levelOf(r.category) === "eng").length },
+        ] as const).map(filter => (
+          <button
+            key={filter.id}
+            onClick={() => setFilterSide(filter.id)}
+            aria-pressed={filterSide === filter.id}
+            className={`press pop whitespace-nowrap px-4 py-2 rounded-lg text-sm font-semibold border flex items-center gap-2 ${
+              filterSide === filter.id
+                ? "bg-[var(--ink)] text-white border-[var(--ink)] shadow-md"
+                : "bg-white text-[var(--mute)] border-gray-200 hover:border-[var(--ink)] hover:text-[var(--ink)] shadow-sm"
+            }`}
+          >
+            {filter.label}
+            <span className={`min-w-[22px] text-center px-1.5 py-1 rounded-md text-xs font-bold leading-none tabular-nums ${
+              filterSide === filter.id ? "bg-white text-[var(--ink)]" : "bg-gray-100 text-gray-600"
+            }`}>
+              {filter.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
       {/* Top Bar Filters */}
       <div className="flex overflow-x-auto gap-2 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {[
@@ -131,7 +161,8 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
           className="w-full sm:max-w-md px-4 py-2.5 border-2 border-[var(--ink)] rounded-lg text-sm outline-none focus:ring-4 focus:ring-[var(--hi-soft)] transition-all bg-white"
           />
         
-        {filterStatus === "rejected" && counts.rejected > 0 && (
+        {/* These delete across STEM and ENG, so only where both are in view */}
+        {filterSide === "all" && filterStatus === "rejected" && counts.rejected > 0 && (
           <button
             onClick={handleDeleteAllRejected}
             disabled={isDeletingAll}
@@ -141,7 +172,7 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
           </button>
         )}
 
-        {filterStatus === "completed" && counts.completed > 0 && (
+        {filterSide === "all" && filterStatus === "completed" && counts.completed > 0 && (
           <button
             onClick={handleDeleteAllCompleted}
             disabled={isDeletingAllCompleted}
@@ -207,7 +238,7 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
                     <div className="flex flex-wrap items-center gap-2 mb-1.5 sm:mb-2">
                       <span className="font-bold text-base" style={titleStyle}>{req.title}</span>
                       <span className="text-xs border px-2 py-0.5 rounded-md" style={{ borderColor: "var(--rule)", color: "var(--mute)" }}>
-                        {CATEGORY_LABELS[req.category] || req.category}
+                        {LEVEL_LABELS[levelOf(req.category)]}
                       </span>
                       <span className="text-xs border px-2 py-0.5 rounded-md" style={badgeStyle}>
                         {STATUS_LABELS[req.status] || req.status}

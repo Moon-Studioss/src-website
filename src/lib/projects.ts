@@ -10,7 +10,7 @@ export type Level = (typeof LEVELS)[number]["id"];
 /** Projects the home page shows on each side, newest first. The rest are on /projects. */
 export const HOME_COUNT = 6;
 
-/** Kinds of project and the name each one gets on the card. All but "model" are also categories in the request form. */
+/** Kinds of project and the name each one gets on the card. */
 export const KINDS = { iot: "IoT", web: "Web App", app: "Mobile App", ml: "ML / AI", software: "Software", model: "Working Model" } as const;
 export type Kind = keyof typeof KINDS;
 export const isKind = (v: string): v is Kind => Object.hasOwn(KINDS, v);
@@ -25,9 +25,9 @@ export function pickNext<T extends { id: string }>(pool: T[], seen: string[], ra
   return from[Math.floor(rand() * from.length)];
 }
 
-/** Request form, already filled in with this project (SubmitForm.tsx reads it) */
-export const formHref = (p: { title: string; description: string; category: string }) =>
-  `/submit?${new URLSearchParams({ category: isKind(p.category) && p.category !== "model" ? p.category : "unsure", title: p.title, description: p.description })}`;
+/** Request form, already filled in with this project, on its side: STEM or ENG (SubmitForm.tsx reads it) */
+export const formHref = (p: { title: string; description: string; level: string }) =>
+  `/submit?${new URLSearchParams({ category: p.level, title: p.title, description: p.description })}`;
 
 export type ProjectInput = { level: string; title: string; description: string; category: string; tag: string; image: string };
 /** Photos are uploaded to UploadThing. Its own check is in lib/uploadthing.ts (projectPhoto); this one answers before anything is sent. */

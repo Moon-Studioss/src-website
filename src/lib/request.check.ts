@@ -4,15 +4,23 @@ process.env.JWT_SECRET = "test-secret";
 const { cleanRequest } = await import("./request.ts");
 const { isStamped, stampFile } = await import("./upload-sign.ts");
 
-const ok = { category: "iot", title: " ROBOT ", description: "d", deliverable: "prototype", techNotes: "", deadline: "2027-01-15", budgetBand: "not-sure", files: [], studentName: "A", college: "B", phone: "9876543210", whatsapp: "", email: "Me@X.com", extraNotes: "", branchAnswers: { needsLogin: "Yes" } };
+const ok = { category: "eng", title: " ROBOT ", description: "d", needs: ["software", "ppt"], techNotes: "", deadline: "2027-01-15", budgetBand: "3000-6000", files: [], studentName: "A", college: "B", phone: "9876543210", whatsapp: "", email: "Me@X.com", extraNotes: "", branchAnswers: {} };
+const school = { ...ok, category: "stem", needs: ["model", "chart"], budgetBand: "under-500", email: "", branchAnswers: { class: "9" } };
 const error = (patch: object) => (cleanRequest({ ...ok, ...patch }) as { error?: string }).error;
 
 const good = cleanRequest(ok);
 assert.ok("data" in good && good.data);
-assert.deepEqual([good.data.title, good.data.email, good.data.whatsapp, good.data.techNotes, good.data.category], ["ROBOT", "me@x.com", "9876543210", null, "iot"]);
-assert.equal((cleanRequest({ ...ok, category: "<script>" }) as typeof good).data!.category, "unsure");
+assert.deepEqual([good.data.title, good.data.email, good.data.whatsapp, good.data.techNotes, good.data.category, good.data.deliverable], ["ROBOT", "me@x.com", "9876543210", null, "eng", "software,ppt"]);
+// Old links and drafts carry a project type: those were all college students
+for (const category of ["iot", "<script>", undefined]) assert.equal((cleanRequest({ ...ok, category }) as typeof good).data!.category, "eng");
 
-for (const patch of [{ title: "" }, { title: 5 }, { description: "x".repeat(10_001) }, { phone: "123" }, { phone: { a: 1 } }, { email: "nope" }, { deliverable: "x" }, { budgetBand: "toString" }, { deadline: "not-a-date" }, { deadline: "2027-02-31" }])
+// School: email may be empty, class is needed, and only the school lists count
+const kid = cleanRequest(school) as typeof good;
+assert.deepEqual([kid.data!.category, kid.data!.deliverable, kid.data!.email, kid.data!.budgetBand], ["stem", "model,chart", "", "under-500"]);
+for (const patch of [{ branchAnswers: {} }, { branchAnswers: { class: "13" } }, { budgetBand: "3000-6000" }, { needs: ["software"] }, { email: "nope" }])
+  assert.ok((cleanRequest({ ...school, ...patch }) as { error?: string }).error, JSON.stringify(patch));
+
+for (const patch of [{ title: "" }, { title: 5 }, { description: "x".repeat(10_001) }, { phone: "123" }, { phone: { a: 1 } }, { email: "nope" }, { email: "" }, { needs: [] }, { needs: ["x"] }, { needs: "software" }, { needs: ["model"] }, { budgetBand: "under-500" }, { budgetBand: "toString" }, { deadline: "not-a-date" }, { deadline: "2027-02-31" }])
   assert.ok(error(patch), JSON.stringify(patch).slice(0, 60));
 for (const junk of [null, undefined, "x", 5, []]) assert.ok("error" in cleanRequest(junk));
 

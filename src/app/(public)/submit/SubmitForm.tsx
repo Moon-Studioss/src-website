@@ -8,33 +8,16 @@ import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 import { format } from "date-fns";
 import { DeadlineSlider } from "./DeadlineSlider";
-import { Loader2, Calendar as CalendarIcon, AppWindow, Smartphone, BrainCircuit, Cpu, Monitor, Compass } from "lucide-react";
+import { Loader2, Calendar as CalendarIcon, School, GraduationCap } from "lucide-react";
+import { BUDGETS, CLASSES, NEEDS, type Side } from "@/lib/utils/helpers";
 
-const CATEGORIES = [
-  { id: "web", label: "Website / Web App", icon: <AppWindow size={28} strokeWidth={1.5} /> },
-  { id: "app", label: "Mobile App", icon: <Smartphone size={28} strokeWidth={1.5} /> },
-  { id: "ml", label: "ML / AI", icon: <BrainCircuit size={28} strokeWidth={1.5} /> },
-  { id: "iot", label: "IoT / Hardware", icon: <Cpu size={28} strokeWidth={1.5} /> },
-  { id: "software", label: "Desktop Software", icon: <Monitor size={28} strokeWidth={1.5} /> },
-  { id: "unsure", label: "Not Sure Yet", icon: <Compass size={28} strokeWidth={1.5} /> },
-];
+const SIDES = [
+  { id: "stem", label: "STEM", who: "School · Class 6–12", icon: <School size={28} strokeWidth={1.5} /> },
+  { id: "eng", label: "ENG", who: "College · B.Tech / Diploma", icon: <GraduationCap size={28} strokeWidth={1.5} /> },
+] as const;
 
-const BUDGET_BANDS = [
-  { id: "under-1500", label: "Under ₹1,500" },
-  { id: "1500-3000", label: "₹1,500 – ₹3,000" },
-  { id: "3000-6000", label: "₹3,000 – ₹6,000" },
-  { id: "6000-10000", label: "₹6,000 – ₹10,000" },
-  { id: "10000-plus", label: "₹10,000+" },
-  { id: "not-sure", label: "Not sure yet" },
-];
-
-const DELIVERABLES = [
-  { id: "prototype", label: "Working prototype" },
-  { id: "complete", label: "Complete project" },
-  { id: "modify", label: "Fix / modify an existing project" },
-  { id: "demo", label: "Only a demo for review/viva" },
-  { id: "unsure", label: "Not sure" },
-];
+// What belongs to one side only: cleared when the student switches, the other side has different lists
+const FRESH_SIDE = { needs: [] as string[], budgetBand: "", branchAnswers: {} as Record<string, string> };
 
 export function SubmitForm() {
   const router = useRouter();
@@ -60,7 +43,7 @@ export function SubmitForm() {
     const file = e.target.files?.[0];
     e.target.value = ""; // lets the same file be picked again after an error
     if (!file) return;
-    if (file.size > 1024 * 1024) { setFileError("That file is over 1MB. Please pick a smaller one."); return; }
+    if (file.size > 16 * 1024 * 1024) { setFileError("That file is over 16MB. Please pick a smaller one."); return; } // same cap as projectFiles in lib/uploadthing.ts
     setFileError(null);
     setUploadPct(0);
     setStarting(true);
@@ -72,7 +55,7 @@ export function SubmitForm() {
     category: "",
     title: "",
     description: "",
-    deliverable: "",
+    needs: [] as string[],
     techNotes: "",
     deadline: "",
     budgetBand: "",
@@ -107,7 +90,7 @@ export function SubmitForm() {
       category: "",
       title: "",
       description: "",
-      deliverable: "",
+      needs: [] as string[],
       techNotes: "",
       deadline: "",
       budgetBand: "",
@@ -128,30 +111,28 @@ export function SubmitForm() {
         initialData = { ...initialData, ...JSON.parse(saved) };
       } catch (e) {}
     }
+    // Drafts from before STEM / ENG hold a project type and its answers: those start over at step 1
+    if (initialData.category !== "stem" && initialData.category !== "eng") initialData = { ...initialData, ...FRESH_SIDE, category: "" };
 
     // 2. Override with URL params if present
     const queryCategory = searchParams?.get("category");
     const queryTitle = searchParams?.get("title");
     const queryDescription = searchParams?.get("description");
     
-    let nextStep = 1;
-    
-    if (queryCategory) {
-      // Answers to another type's questions would be sent along unseen
-      if (queryCategory !== initialData.category) initialData.branchAnswers = {};
+    // A plain visit starts at step 1 even with a draft (its type stays picked). Never setStep(1) here:
+    // the replaceState below reruns this with no params, and that would undo the card's jump to step 2.
+    if (queryCategory === "stem" || queryCategory === "eng") {
+      if (queryCategory !== initialData.category) initialData = { ...initialData, ...FRESH_SIDE };
       initialData.category = queryCategory;
       if (queryTitle) initialData.title = queryTitle.toUpperCase(); // same as typing it in the box
       if (queryDescription) initialData.description = queryDescription;
-      nextStep = 2;
+      setStep(2);
       // Used once: with the project still in the address, a refresh would undo what the student changed
       localStorage.setItem("src_form_draft", JSON.stringify(initialData));
       window.history.replaceState(null, "", window.location.pathname);
-    } else if (initialData.category) {
-      nextStep = 2;
     }
 
     setFormData(initialData);
-    setStep(nextStep);
     setLoaded(true);
   }, [searchParams]);
 
@@ -171,18 +152,24 @@ export function SubmitForm() {
     }));
   };
 
-  const handleCategorySelect = (id: string) => {
-    updateForm("category", id);
+  const handleCategorySelect = (id: Side) => {
+    setFormData((prev) => (prev.category === id ? prev : { ...prev, ...FRESH_SIDE, category: id }));
     setStep(2);
   };
 
-  const validateStep2 = () => formData.title && formData.description && formData.deliverable;
+  const toggleNeed = (id: string) =>
+    updateForm("needs", formData.needs.includes(id) ? formData.needs.filter((n) => n !== id) : [...formData.needs, id]);
+
+  const side: Side = formData.category === "stem" ? "stem" : "eng";
+  const stem = side === "stem";
+
+  const validateStep2 = () => formData.title && formData.description && formData.needs.length > 0;
   const validateStep3 = () => formData.deadline && formData.budgetBand;
   const validateStep4 = () => {
-    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email);
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email) || (stem && !formData.email.trim()); // school students may have none
     const isValidPhone = /^\d{10}$/.test(formData.phone);
     const isValidWhatsApp = usePhoneForWhatsApp || /^\d{10}$/.test(formData.whatsapp);
-    return formData.studentName && formData.college && isValidPhone && isValidWhatsApp && isValidEmail;
+    return formData.studentName && formData.college && isValidPhone && isValidWhatsApp && isValidEmail && (!stem || formData.branchAnswers.class);
   };
 
   const handleSubmit = async () => {
@@ -204,11 +191,9 @@ export function SubmitForm() {
   // Completeness Meter Logic
   const wordCount = formData.description.trim().split(/\s+/).filter(w => w.length > 0).length;
   const hasFile = formData.files.length > 0;
-  const hasBranchAnswers = Object.keys(formData.branchAnswers).length > 0;
-  
   let completenessMessage = "Add a few more lines so we can understand your idea";
   let completenessColor = "var(--flag)";
-  if (wordCount >= 80 && hasFile && (hasBranchAnswers || formData.category === 'unsure')) {
+  if (wordCount >= 80 && hasFile) {
     completenessMessage = "Very clear — we probably won't need to call you";
     completenessColor = "var(--go)";
   } else if (wordCount >= 30 || hasFile) {
@@ -246,9 +231,9 @@ export function SubmitForm() {
       {/* STEP 1: Category */}
       {effectiveStep === 1 && (
         <div className="animate-in slide-in-from-right-4 fade-in duration-200">
-          <h2 className="font-display text-3xl font-extrabold mb-6 text-[var(--ink)]"><span className="hl">What kind of project is this?</span></h2>
+          <h2 className="font-display text-3xl font-extrabold mb-6 text-[var(--ink)]"><span className="hl">Is it a school or a college project?</span></h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {CATEGORIES.map((cat) => (
+            {SIDES.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => handleCategorySelect(cat.id)}
@@ -256,7 +241,10 @@ export function SubmitForm() {
                 style={{ borderColor: formData.category === cat.id ? "var(--ink)" : "var(--rule)", background: formData.category === cat.id ? "var(--hi-soft)" : undefined }}
               >
                 <div className="grid place-items-center w-12 h-12 shrink-0 rounded-full bg-[var(--hi)] text-[var(--ink)]">{cat.icon}</div>
-                <div className="font-semibold text-[var(--ink)]">{cat.label}</div>
+                <div>
+                  <div className="font-semibold text-[var(--ink)]">{cat.label}</div>
+                  <div className="text-sm text-[var(--mute)]">{cat.who}</div>
+                </div>
               </button>
             ))}
           </div>
@@ -274,7 +262,7 @@ export function SubmitForm() {
               type="text"
               value={formData.title}
               onChange={(e) => updateForm("title", e.target.value.toUpperCase())}
-              placeholder="e.g. Smart Attendance System"
+              placeholder={stem ? "e.g. Automatic Street Light" : "e.g. Smart Attendance System"}
               className="w-full p-3 rounded-xl border outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)] transition-all"
               style={{ borderColor: "var(--rule)", background: "var(--paper)" }}
             />
@@ -285,7 +273,9 @@ export function SubmitForm() {
             <textarea
               value={formData.description}
               onChange={(e) => updateForm("description", e.target.value)}
-              placeholder="e.g. A face recognition system for our college lab that automatically marks attendance when a student enters the room. The system should store records and let the HOD download reports."
+              placeholder={stem
+                ? "e.g. A model of a street light that switches on by itself when it gets dark. It is for our school science exhibition."
+                : "e.g. A face recognition system for our college lab that automatically marks attendance when a student enters the room. The system should store records and let the HOD download reports."}
               rows={5}
               className="w-full p-3 rounded-xl border outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)] transition-all"
               style={{ borderColor: "var(--rule)", background: "var(--paper)" }}
@@ -296,142 +286,25 @@ export function SubmitForm() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-[var(--ink)]">What do you need from us? *</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {DELIVERABLES.map((del) => (
-                <button
-                  key={del.id}
-                  onClick={() => updateForm("deliverable", del.id)}
-                  className="press p-3 rounded-xl text-left border text-sm transition-colors"
-                  style={{
-                    borderColor: formData.deliverable === del.id ? "var(--ink)" : "var(--rule)",
-                    background: formData.deliverable === del.id ? "var(--hi)" : "var(--paper)",
-                    color: "var(--ink)",
-                  }}
-                >
-                  {del.label}
-                </button>
-              ))}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-[var(--ink)]">What do you need from us? *</legend>
+            <p className="text-sm text-[var(--mute)]">Tick all that apply.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {Object.entries(NEEDS[side]).map(([id, label]) => {
+                const on = formData.needs.includes(id);
+                return (
+                  <label
+                    key={id}
+                    className="press flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-colors"
+                    style={{ borderColor: on ? "var(--ink)" : "var(--rule)", background: on ? "var(--hi)" : "var(--paper)", color: "var(--ink)" }}
+                  >
+                    <input type="checkbox" checked={on} onChange={() => toggleNeed(id)} className="w-4 h-4 shrink-0" />
+                    {label}
+                  </label>
+                );
+              })}
             </div>
-          </div>
-
-          {/* Branch Questions */}
-          {formData.category === "web" && (
-            <div className="space-y-6 pt-4 border-t border-[var(--rule)]">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Do you have a reference website or design?</label>
-                <div className="flex gap-3">
-                  {["Yes", "No", "I'll share one"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("hasDesign", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["hasDesign"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Does it need a login system or admin panel?</label>
-                <div className="flex gap-3">
-                  {["Yes", "No", "Not sure"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("needsLogin", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["needsLogin"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {formData.category === "app" && (
-            <div className="space-y-6 pt-4 border-t border-[var(--rule)]">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Which platform?</label>
-                <div className="flex gap-3">
-                  {["Android", "iOS", "Both"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("platform", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["platform"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Does it need a backend or database?</label>
-                <div className="flex gap-3">
-                  {["Yes", "No", "Not sure"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("needsBackend", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["needsBackend"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {formData.category === "ml" && (
-            <div className="space-y-6 pt-4 border-t border-[var(--rule)]">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Do you already have a dataset?</label>
-                <div className="flex gap-3">
-                  {["Yes", "No", "Partially"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("hasDataset", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["hasDataset"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Does it need a UI?</label>
-                <div className="flex flex-wrap gap-3">
-                  {["Needs a UI", "Notebook/demo is fine", "Not sure"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("needsUi", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["needsUi"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {formData.category === "iot" && (
-            <div className="space-y-6 pt-4 border-t border-[var(--rule)]">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Who arranges the components — you or us?</label>
-                <div className="flex flex-wrap gap-3">
-                  {["I will arrange", "You arrange (add to cost)", "Not sure"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("hardwareSource", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["hardwareSource"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">Which hardware do you already have? (optional)</label>
-                <input
-                  type="text"
-                  value={formData.branchAnswers["existingHardware"] || ""}
-                  onChange={(e) => updateBranch("existingHardware", e.target.value)}
-                  placeholder="e.g. Arduino Uno, DHT11 sensor"
-                  className="w-full p-3 rounded-xl border outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)] transition-all"
-                  style={{ borderColor: "var(--rule)", background: "var(--paper)" }}
-                />
-              </div>
-            </div>
-          )}
-
-          {formData.category === "software" && (
-            <div className="space-y-6 pt-4 border-t border-[var(--rule)]">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-[var(--ink)]">What platform must it run on?</label>
-                <div className="flex flex-wrap gap-3">
-                  {["Windows", "Mac", "Linux", "Any"].map((opt) => (
-                    <button key={opt} onClick={() => updateBranch("platform", opt)} className={`press px-4 py-2 rounded-full border text-sm ${formData.branchAnswers["platform"] === opt ? 'border-[var(--ink)] bg-[var(--hi)] text-[var(--ink)] font-semibold' : 'border-[var(--rule)] bg-white text-[var(--ink)]'}`}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+          </fieldset>
 
           <div className="sticky bottom-0 z-20 -mx-6 px-6 py-3 bg-white/95 border-t border-[var(--rule)] flex justify-between gap-3 md:static md:mx-0 md:px-0 md:pt-6 md:border-0 md:bg-transparent" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
             <button onClick={() => setStep(1)} className="press h-12 px-6 rounded-full border border-[var(--rule)] bg-white hover:bg-gray-50 text-[var(--ink)] font-semibold transition-colors">
@@ -454,7 +327,7 @@ export function SubmitForm() {
           <h2 className="font-display text-3xl font-extrabold text-[var(--ink)]"><span className="hl">Logistics</span></h2>
           
           <div className="space-y-2 relative" ref={datePickerRef}>
-            <p className="text-sm font-semibold text-[var(--ink)]">How many days until your deadline? *</p>
+            <p className="text-sm font-semibold text-[var(--ink)]">{stem ? "How many days until your exhibition or submission? *" : "How many days until your deadline? *"}</p>
             <DeadlineSlider deadline={formData.deadline} onChange={(iso) => updateForm("deadline", iso)} />
             <button
               type="button"
@@ -496,22 +369,25 @@ export function SubmitForm() {
               style={{ borderColor: "var(--rule)", background: "var(--paper)" }}
             >
               <option value="" disabled>Select a range</option>
-              {BUDGET_BANDS.map(band => (
-                <option key={band.id} value={band.id}>{band.label}</option>
+              {Object.entries(BUDGETS[side]).map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
               ))}
             </select>
           </div>
 
           <div className="space-y-2">
             <label className="text-sm font-semibold text-[var(--ink)]">Attach file (optional)</label>
-            <p className="text-sm text-[var(--mute)] mb-2">Most colleges give a project synopsis or problem statement — attach it here if you have one. <strong>1 file only, under 1MB</strong> (PDF/DOC/PNG/JPG).</p>
+            <p className="text-sm text-[var(--mute)] mb-2">
+              {stem ? "Got a worksheet from school, a sketch or a photo of your idea? Attach it here." : "Most colleges give a project synopsis or problem statement. Attach it, or your PPT, here."}{" "}
+              <strong>1 file only, under 16MB</strong> (PDF/DOC/PPT/PNG/JPG).
+            </p>
             
             {formData.files.length === 0 && (
               <label
                 className={`flex flex-col items-center gap-3 p-6 border border-dashed rounded-xl transition-colors ${isUploading ? "bg-[var(--hi-soft)] cursor-wait" : "bg-white hover:bg-[var(--hi-soft)] cursor-pointer"}`}
                 style={{ borderColor: isUploading ? "var(--hi)" : "var(--rule)" }}
               >
-                <input type="file" className="sr-only" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={pickFile} disabled={isUploading} />
+                <input type="file" className="sr-only" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={pickFile} disabled={isUploading} />
                 {isUploading ? (
                   <>
                     <Loader2 className="animate-spin text-[var(--ink)]" size={28} />
@@ -523,7 +399,7 @@ export function SubmitForm() {
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-[var(--ink)]">📎 Click anywhere here to select your file</p>
-                    <p className="text-xs text-[var(--mute)]">1 file · Max 1MB · PDF, DOC, PNG, JPG</p>
+                    <p className="text-xs text-[var(--mute)]">1 file · Max 16MB · PDF, DOC, PPT, PNG, JPG</p>
                   </>
                 )}
                 {fileError && <p className="text-red-600 text-sm">{fileError}</p>}
@@ -577,7 +453,7 @@ export function SubmitForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-[var(--ink)]">College / University *</label>
+              <label className="text-sm font-semibold text-[var(--ink)]">{stem ? "School *" : "College / University *"}</label>
               <input
                 type="text"
                 value={formData.college}
@@ -588,9 +464,25 @@ export function SubmitForm() {
             </div>
           </div>
 
+          {stem && (
+            <div className="space-y-2">
+              <label htmlFor="class" className="text-sm font-semibold text-[var(--ink)]">Class *</label>
+              <select
+                id="class"
+                value={formData.branchAnswers.class || ""}
+                onChange={(e) => updateBranch("class", e.target.value)}
+                className="w-full p-3 rounded-xl border outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)] transition-all appearance-none"
+                style={{ borderColor: "var(--rule)", background: "var(--paper)" }}
+              >
+                <option value="" disabled>Select your class</option>
+                {CLASSES.map((c) => <option key={c} value={c}>Class {c}</option>)}
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-[var(--ink)]">Phone number (10 digits) *</label>
+              <label className="text-sm font-semibold text-[var(--ink)]">{stem ? "Phone number, yours or a parent's (10 digits) *" : "Phone number (10 digits) *"}</label>
               <input
                 type="tel"
                 maxLength={10}
@@ -629,7 +521,7 @@ export function SubmitForm() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-[var(--ink)]">Email address *</label>
+            <label className="text-sm font-semibold text-[var(--ink)]">{stem ? "Email address (optional)" : "Email address *"}</label>
             <input
               type="email"
               placeholder="you@domain.com"

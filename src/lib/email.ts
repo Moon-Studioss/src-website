@@ -1,3 +1,5 @@
+import { BUDGET_LABELS, LEVEL_LABELS, levelOf, needsLabel } from "./utils/helpers.ts";
+
 // Transactional email via Resend's HTTP API (no SDK needed).
 // Does nothing until RESEND_API_KEY and EMAIL_FROM are set, so the site
 // works normally before the domain is verified.
@@ -35,20 +37,21 @@ const layout = (body: string) => `
 // To bhaiya: a new request arrived
 export function newRequestAlert(r: {
   refCode: string; studentName: string; college: string; phone: string; whatsapp?: string; email: string;
-  category: string; title: string; deadline: string; budgetBand: string; description: string;
+  category: string; deliverable: string; branchAnswers?: Record<string, string>; title: string; deadline: string; budgetBand: string; description: string;
 }) {
   return {
     subject: `New request ${r.refCode}: ${r.title}`.slice(0, 150),
     html: layout(`
       <h2 style="margin: 0 0 12px;">New project request</h2>
       <p><strong>Ref code:</strong> ${esc(r.refCode)}</p>
-      <p><strong>Student:</strong> ${esc(r.studentName)} (${esc(r.college)})</p>
+      <p><strong>Student:</strong> ${esc(r.studentName)} (${esc(r.college)}${r.branchAnswers?.class ? `, Class ${esc(r.branchAnswers.class)}` : ""})</p>
       <p><strong>Phone / WhatsApp:</strong> ${esc(r.phone)} / ${esc(r.whatsapp || r.phone)}</p>
-      <p><strong>Email:</strong> ${esc(r.email)}</p>
-      <p><strong>Category:</strong> ${esc(r.category)}</p>
+      <p><strong>Email:</strong> ${esc(r.email || "none given")}</p>
+      <p><strong>Category:</strong> ${esc(LEVEL_LABELS[levelOf(r.category)])}</p>
+      <p><strong>Needs:</strong> ${esc(needsLabel(r.category, r.deliverable))}</p>
       <p><strong>Title:</strong> ${esc(r.title)}</p>
       <p><strong>Deadline:</strong> ${esc(new Date(r.deadline).toLocaleDateString("en-GB"))}</p>
-      <p><strong>Budget:</strong> ${esc(r.budgetBand)}</p>
+      <p><strong>Budget:</strong> ${esc(BUDGET_LABELS[r.budgetBand] ?? r.budgetBand)}</p>
       <p><strong>Description:</strong></p>
       <div style="background: #F3F4F6; padding: 14px; border-radius: 8px; white-space: pre-wrap;">${esc(r.description)}</div>
       <p style="margin-top: 20px;"><a href="${siteUrl()}/x9" style="display: inline-block; padding: 12px 22px; background: #16233A; color: #fff; text-decoration: none; border-radius: 999px; font-weight: bold;">Open dashboard</a></p>

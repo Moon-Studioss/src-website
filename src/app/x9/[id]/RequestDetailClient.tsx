@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import { updateStatus, updateAdminNotes } from "../actions";
-import { formatDaysLeft, CATEGORY_LABELS, BUDGET_LABELS } from "@/lib/utils/helpers";
+import { formatDaysLeft, LEVEL_LABELS, levelOf, needsLabel, BUDGET_LABELS } from "@/lib/utils/helpers";
 
 export function RequestDetailClient({ request, attachments, whatsappTemplate = "Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details." }: { request: any, attachments: any[], whatsappTemplate?: string }) {
   const [status, setStatus] = useState(request.status);
@@ -42,7 +42,7 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
           <div className="font-mono font-bold text-lg text-[var(--ink)] tracking-wider mb-1">{request.refCode}</div>
           <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">{request.title}</h1>
           <div className="text-sm text-[var(--mute)] mt-1">
-            {CATEGORY_LABELS[request.category]} · Submitted {new Date(request.createdAt).toLocaleDateString("en-GB")}
+            {LEVEL_LABELS[levelOf(request.category)]} · Submitted {new Date(request.createdAt).toLocaleDateString("en-GB")}
           </div>
         </div>
         <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-3 w-full sm:w-auto">
@@ -111,7 +111,7 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
           <div className="pt-2 flex flex-col sm:flex-row gap-2 sm:gap-6">
             <a href={`tel:${request.phone}`} className="press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit">📞 {request.phone}</a>
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit text-[var(--go)]">💬 {request.whatsapp}</a>
-            <a href={`mailto:${request.email}`} className="break-all press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit">✉ {request.email}</a>
+            {request.email && <a href={`mailto:${request.email}`} className="break-all press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit">✉ {request.email}</a>}
           </div>
         </div>
       </section>
@@ -123,10 +123,10 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
         <h2 className="inline-block bg-[var(--ink)] text-white text-xs font-bold tracking-wider px-3 py-1.5 rounded-md border-l-4 border-[var(--hi)] mb-4">PROJECT SUMMARY</h2>
         <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2 text-sm">
           <div className="text-[var(--mute)]">Category</div>
-          <div className="text-[var(--ink)] font-semibold">{CATEGORY_LABELS[request.category]}</div>
+          <div className="text-[var(--ink)] font-semibold">{LEVEL_LABELS[levelOf(request.category)]}</div>
           
           <div className="text-[var(--mute)] mt-2 sm:mt-0">Needs</div>
-          <div className="text-[var(--ink)] font-semibold">{request.deliverable}</div>
+          <div className="text-[var(--ink)] font-semibold">{needsLabel(request.category, request.deliverable)}</div>
           
           <div className="text-[var(--mute)] mt-2 sm:mt-0">Deadline</div>
           <div className="text-[var(--ink)] font-semibold tabular-nums">{new Date(request.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {formatDaysLeft(request.deadline)}</div>
@@ -145,7 +145,7 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
 
       {Object.keys(request.branchAnswers || {}).length > 0 && (
         <>
-          <h2 className="inline-block bg-[var(--ink)] text-white text-xs font-bold tracking-wider px-3 py-1.5 rounded-md border-l-4 border-[var(--hi)] mt-8 mb-4">BRANCH ANSWERS</h2>
+          <h2 className="inline-block bg-[var(--ink)] text-white text-xs font-bold tracking-wider px-3 py-1.5 rounded-md border-l-4 border-[var(--hi)] mt-8 mb-4">MORE DETAILS</h2>
           <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-2 text-sm">
             {Object.entries(request.branchAnswers).map(([k, v]) => (
               <React.Fragment key={k}>

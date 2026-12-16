@@ -19,18 +19,18 @@ export const requests = pgTable("requests", {
 
   // Student info
   studentName:  text("student_name").notNull(),
-  college:      text("college").notNull(),
+  college:      text("college").notNull(),                    // or the school, for STEM
   phone:        text("phone").notNull(),
   whatsapp:     text("whatsapp"),
-  email:        text("email").notNull(),
+  email:        text("email").notNull(),                      // "" when a STEM student gave none
 
   // Project info
-  category:     text("category").notNull(),                   // web|app|ml|iot|software|unsure
+  category:     text("category").notNull(),                   // stem|eng (older rows have a project type: web, iot... = eng)
   title:        text("title").notNull(),
   description:  text("description").notNull(),
-  deliverable:  text("deliverable").notNull(),                // prototype|complete|modify|demo|unsure
+  deliverable:  text("deliverable").notNull(),                // ticked NEEDS ids joined by commas (lib/utils/helpers.ts)
   techNotes:    text("tech_notes"),
-  branchAnswers: jsonb("branch_answers"),                     // category-specific Q&A
+  branchAnswers: jsonb("branch_answers"),                     // extra answers, e.g. { class: "9" } for STEM
   deadline:     date("deadline").notNull(),
   budgetBand:   text("budget_band").notNull(),
 

@@ -28,10 +28,8 @@ export async function submitProjectRequest(input: unknown): Promise<SubmitResult
       .from(requests)
       .where(
         and(
-          or(
-            eq(requests.phone, data.phone),
-            eq(requests.email, data.email)
-          ),
+          // No email (allowed for STEM) must not match everyone else who left it empty
+          data.email ? or(eq(requests.phone, data.phone), eq(requests.email, data.email)) : eq(requests.phone, data.phone),
           gte(requests.createdAt, fourMonthsAgo)
         )
       )

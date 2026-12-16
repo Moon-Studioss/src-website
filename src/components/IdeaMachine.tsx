@@ -611,7 +611,7 @@ export default function IdeaMachine({ projects }: { projects: Project[] }) {
       {spins >= 8 && (
         <p className="mt-4 text-sm text-[var(--ink)]">
           Picky! Tell us what you like and we&apos;ll suggest one.{" "}
-          <Link href="/submit?category=unsure" className="font-semibold underline underline-offset-4">Describe your interest</Link>
+          <Link href={`/submit?category=${level}`} className="font-semibold underline underline-offset-4">Describe your interest</Link>
         </p>
       )}
 

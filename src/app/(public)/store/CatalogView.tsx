@@ -26,9 +26,9 @@ function tally(products: Product[], field: "category" | "brand"): [string, numbe
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 // One collapsible block of the filter panel
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, open = true, children }: { title: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <details open className="group border-t border-[var(--rule)] py-4 first:border-0 first:pt-0 last:pb-0">
+    <details open={open} className="group border-t border-[var(--rule)] py-4 first:border-0 first:pt-0 last:pb-0">
       <summary className="flex items-center justify-between cursor-pointer list-none rounded text-sm font-bold text-[var(--ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronDown size={16} aria-hidden className="text-[var(--mute)] transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -65,7 +65,7 @@ function Check({ label, count, checked, onChange, toggle }: { label: string; cou
 // Product grid with a filter sidebar and sort. Used by category pages, search results and the shop front.
 // `children` (the shop front's rows) sit above the full list until a filter or a sort is picked.
 // Ticked categories each get their own heading. Without a page `title` the plain list gets one too.
-export function CatalogView({ title, crumb, products, noun = "part", children }: { title?: string; crumb?: React.ReactNode; products: Product[]; noun?: string; children?: React.ReactNode }) {
+export function CatalogView({ title, crumb, nav, products, noun = "part", children }: { title?: string; crumb?: React.ReactNode; nav?: React.ReactNode; products: Product[]; noun?: string; children?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(noFilters);
   const [sheet, setSheet] = useState(false);
   const top = useRef<HTMLElement>(null);
@@ -105,11 +105,11 @@ export function CatalogView({ title, crumb, products, noun = "part", children }:
           <PriceFilter stops={stops} min={f.min} max={f.max} onChange={(min, max) => update({ ...f, min, max })} />
         </Group>
       )}
-      <Group title="Availability">
+      <Group title="Availability" open={false}>
         <Check toggle label="In stock only" count={products.filter((p) => p.inStock).length} checked={f.inStockOnly} onChange={() => update({ ...f, inStockOnly: !f.inStockOnly })} />
       </Group>
       {brands.length > 1 && (
-        <Group title="Brand">
+        <Group title="Brand" open={false}>
           {brands.map(([b, n]) => (
             <Check key={b} label={b} count={n} checked={f.brands.includes(b)} onChange={() => update({ ...f, brands: toggle(f.brands, b) })} />
           ))}
@@ -122,6 +122,7 @@ export function CatalogView({ title, crumb, products, noun = "part", children }:
     <section ref={top} className="max-w-6xl mx-auto px-4 md:px-6 pt-6 md:pt-8 md:scroll-mt-10">
       {crumb}
       {title && <h1 className="mt-1 mb-6 font-display text-3xl md:text-5xl font-extrabold leading-[1.05] text-[var(--ink)]">{title}</h1>}
+      {nav}
 
       {/* Shop front: the sidebar steps out into the empty page margin, as far as the screen allows (6rem at most) */}
       <div className={`flex gap-8 items-start ${title || !filters ? "" : "lg:ml-[clamp(-6rem,calc((72rem-100vw)/2),0rem)]"}`}>

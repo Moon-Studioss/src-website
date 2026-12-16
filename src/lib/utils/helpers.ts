@@ -54,23 +54,58 @@ export const STATUS_LABELS: Record<string, string> = {
   rejected:  "Rejected",
 };
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  web:      "Web App",
-  app:      "Mobile App",
-  ml:       "ML / AI",
-  iot:      "IoT",
-  software: "Desktop Software",
-  unsure:   "Not Sure",
-};
+// ─── Request form: school (STEM) or college (ENG) ─────────────────
+// Stored in requests.category. Older requests have a project type there (web, iot, ...): all from college students.
+export type Side = "stem" | "eng";
+export const LEVEL_LABELS: Record<Side, string> = { stem: "STEM", eng: "ENG" };
+export const levelOf = (category: string): Side => (category === "stem" ? "stem" : "eng");
 
-export const BUDGET_LABELS: Record<string, string> = {
-  "under-1500":   "Under ₹1,500",
-  "1500-3000":    "₹1,500 – ₹3,000",
-  "3000-6000":    "₹3,000 – ₹6,000",
-  "6000-10000":   "₹6,000 – ₹10,000",
-  "10000-plus":   "₹10,000+",
-  "not-sure":     "Not sure yet",
+/** "What do you need?" boxes. The ticked ids are stored in requests.deliverable, joined by commas. */
+export const NEEDS: Record<Side, Record<string, string>> = {
+  stem: {
+    model:   "Working model / prototype",
+    chart:   "Chart / poster",
+    report:  "Project report / file",
+    explain: "Explanation for judges / viva",
+    parts:   "Just the parts, I'll build it",
+    idea:    "Help choosing an idea",
+  },
+  eng: {
+    prototype: "Working prototype / hardware",
+    software:  "Software / code",
+    report:    "Project report / documentation",
+    ppt:       "PPT for review",
+    paper:     "Research paper",
+    viva:      "Viva preparation",
+    modify:    "Fix / modify an existing project",
+  },
 };
+const OLD_NEEDS: Record<string, string> = { complete: "Complete project", demo: "Only a demo for review/viva", unsure: "Not sure" };
+export const needsLabel = (category: string, deliverable: string) =>
+  deliverable.split(",").map((id) => NEEDS[levelOf(category)][id] ?? OLD_NEEDS[id] ?? id).join(", ");
+
+export const BUDGETS: Record<Side, Record<string, string>> = {
+  stem: {
+    "under-500": "Under ₹500",
+    "500-1000":  "₹500 – ₹1,000",
+    "1000-2000": "₹1,000 – ₹2,000",
+    "2000-5000": "₹2,000 – ₹5,000",
+    "5000-plus": "₹5,000+",
+    "not-sure":  "Not sure yet",
+  },
+  eng: {
+    "under-1500": "Under ₹1,500",
+    "1500-3000":  "₹1,500 – ₹3,000",
+    "3000-6000":  "₹3,000 – ₹6,000",
+    "6000-10000": "₹6,000 – ₹10,000",
+    "10000-plus": "₹10,000+",
+    "not-sure":   "Not sure yet",
+  },
+};
+export const BUDGET_LABELS: Record<string, string> = { ...BUDGETS.stem, ...BUDGETS.eng };
+
+/** School classes a STEM student can pick. Kept in requests.branch_answers.class */
+export const CLASSES = ["6", "7", "8", "9", "10", "11", "12"];
 
 // ─── Store prices are stored in paise ────────────────────────────
 export function formatPrice(paise: number) {
