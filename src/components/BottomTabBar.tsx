@@ -42,7 +42,7 @@ export function BottomTabBar() {
   // Left and right groups flank a fixed-width centre, so + stays exactly in the middle.
   const left = [
     { href: "/", label: "Home", icon: Home, active: pathname === "/" },
-    { href: "/store", label: "Components", icon: Cpu, active: inStore && section === "parts" },
+    { href: "/store", label: "Store", icon: Cpu, active: inStore && section === "parts" },
   ];
   const right = [
     { href: "/store?s=3d", label: "Printables", icon: PrintIcon, active: inStore && section === "3d" },
