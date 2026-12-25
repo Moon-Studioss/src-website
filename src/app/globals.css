@@ -20,6 +20,7 @@
   --gold:    #E3A008;   /* golden-idea jackpot only */
   --paper-2: #F3EEE2;   /* quiet section background (warm, sits on --paper) */
   --tab-h:   64px;      /* mobile bottom tab bar height */
+  --nav-h:   122px;     /* desktop navbar rows that stay on screen (Navbar.tsx) */
 
   /* Category badge colours */
   --cat-web:      #2563EB;
@@ -131,6 +132,8 @@
 
 /* Page scrollbar hidden everywhere; scrolling still works (wheel, touch, keys) */
 html { scrollbar-width: none; }
+/* #links and scrollIntoView stop below the sticky navbar */
+@media (min-width: 768px) { html { scroll-padding-top: calc(var(--nav-h) + 1rem); } }
 html::-webkit-scrollbar { display: none; }
 
 /* ─── Hairline grid texture ────────────────────────────────────── */
@@ -513,13 +516,13 @@ html::-webkit-scrollbar { display: none; }
 /* Admin only: warmer orange-yellow in place of the landing page's lemon yellow */
 .admin-theme { --hi: #FFB627; --hi-soft: #FFE6B3; --paper-2: #FFF7E6; }
 
-/* Printables announcement bar (Navbar.tsx): on phones the message loops sideways.
-   Two identical copies, each with its own trailing gap, so -50% lands exactly on the second. */
-@keyframes promo-loop { to { transform: translateX(-50%); } }
-@media (max-width: 767px) {
-  .promo-track { animation: promo-loop 16s linear infinite; }
-  .promo-window { mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .promo-track { animation: none; }
-}
+/* Home page: notes on tape, stuck to jumper wires (store/WireNotes.tsx). Hover straightens the tape. */
+.wire-note { rotate: var(--tilt); filter: drop-shadow(0 3px 3px rgb(22 35 58 / .28)); transition: rotate 200ms ease, translate 200ms ease; }
+.wire-note:hover, .wire-note:focus-visible { rotate: 0deg; translate: 0 -2px; }
+.wire-tape { clip-path: polygon(0 0, 1.5% 14%, 0 28%, 1.5% 42%, 0 57%, 1.5% 71%, 0 86%, 1% 100%, 100% 100%, 98.5% 86%, 100% 71%, 98.5% 57%, 100% 42%, 98.5% 28%, 100% 14%, 99% 0); }
+
+/* Checkout window (store/Checkout.tsx) */
+.checkout::backdrop { background: rgb(22 35 58 / .5); }
+.checkout[open] { animation: checkout-in 220ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes checkout-in { from { opacity: 0; translate: 0 24px; } }
+body:has(.checkout[open]) { overflow: hidden; }

@@ -140,7 +140,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
                             Can't take orders now
                           </h3>
                           <p className="text-sm text-gray-500 mt-1">
-                            Store stays browsable. A popup shows on the store and "Send order on WhatsApp" is blocked.
+                            Store stays browsable. A popup shows on the store and checkout is blocked.
                           </p>
                         </div>
                         <label className="relative inline-flex items-center cursor-pointer shrink-0">

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 import { CopyButton } from "./CopyButton";
 import { ConfettiOnMount } from "@/components/Confetti";
-import Navbar from "@/components/Navbar";
 
 export const metadata = {
   title: "Request Submitted — SRC e-solutions",
@@ -10,11 +9,10 @@ export const metadata = {
 
 export default async function SubmittedPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { code: rawCode } = await searchParams;
-  const code = rawCode || "SRC-XXXX";
+  const code = rawCode || "SRC-PRJ-XXXXXX";
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint px-4 pt-12 md:pt-28 pb-16">
-      <Navbar />
+    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint px-4 pt-12 md:pt-16 pb-16">
       <div className="relative max-w-md mx-auto">
         <ConfettiOnMount />
         <div className="rounded-3xl bg-white border border-[var(--rule)] overflow-hidden" style={{ boxShadow: "0 24px 48px -28px rgb(22 35 58 / .5)" }}>
@@ -25,7 +23,7 @@ export default async function SubmittedPage({ searchParams }: { searchParams: Pr
           <div className="p-6">
             <p className="text-sm font-semibold text-[var(--ink)]">Your reference code</p>
             <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--rule)] px-4 py-3">
-              <span className="mono text-2xl font-bold tracking-[0.12em] text-[var(--ink)]">{code}</span>
+              <span className="mono text-[19px] min-[375px]:text-xl md:text-2xl whitespace-nowrap font-bold tracking-[0.02em] text-[var(--ink)]">{code}</span>
               <CopyButton text={code} />
             </div>
             <p className="mt-3 text-sm text-[var(--mute)]">Take a screenshot or copy the code. You need it to track your project.</p>

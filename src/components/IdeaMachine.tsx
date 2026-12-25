@@ -233,7 +233,7 @@ function NotebookOverlay({ receipt, reduced, bits, burst, onClosed }: {
   const share = async (e: React.MouseEvent) => {
     if (navigator.share) {
       e.preventDefault();
-      try { await navigator.share({ text: shareText, url: `${window.location.origin}/#ideas` }); } catch {}
+      try { await navigator.share({ text: shareText, url: `${window.location.origin}/build#ideas` }); } catch {}
     }
   };
   const day = receipt.at.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -305,7 +305,7 @@ function NotebookOverlay({ receipt, reduced, bits, burst, onClosed }: {
             {/* A strip of masking tape, written on with the marker. The wrapper carries the shadow and tilt (a shadow on the clipped tape itself would be cut off). */}
             <span className="nb-tape-wrap w-[min(100%,220px)]" style={{ rotate: "-1.6deg" }}>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${typeof window === "undefined" ? "" : window.location.origin}/#ideas`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${typeof window === "undefined" ? "" : window.location.origin}/build#ideas`)}`}
                 onClick={share}
                 target="_blank"
                 rel="noopener noreferrer"

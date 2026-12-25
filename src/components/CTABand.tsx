@@ -10,7 +10,7 @@ export default function CTABand() {
           <Link href="/submit" className="press h-12 px-6 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">
             Build your project
           </Link>
-          <Link href="/#ideas" className="press h-12 px-6 rounded-full border border-white/25 text-white font-semibold grid place-items-center">
+          <Link href="/build#ideas" className="press h-12 px-6 rounded-full border border-white/25 text-white font-semibold grid place-items-center">
             No idea yet? Get one
           </Link>
         </div>

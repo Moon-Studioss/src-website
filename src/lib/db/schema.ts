@@ -1,3 +1,4 @@
+import type { OrderItem } from "../order.ts";
 import {
   pgTable,
   uuid,
@@ -13,7 +14,7 @@ import {
 // ─── Project Requests ────────────────────────────────────────────
 export const requests = pgTable("requests", {
   id:           uuid("id").primaryKey().defaultRandom(),
-  refCode:      text("ref_code").unique().notNull(),          // SRC-7K2M
+  refCode:      text("ref_code").unique().notNull(),          // SRC-PRJ-7K2M9P (older ones: SRC-7K2M)
   createdAt:    timestamp("created_at").defaultNow().notNull(),
   updatedAt:    timestamp("updated_at").defaultNow().notNull(),
 
@@ -102,9 +103,28 @@ export const products = pgTable("products", {
   highlights:  jsonb("highlights").$type<string[]>().default([]),
   specs:       jsonb("specs").$type<{ label: string; value: string }[]>().default([]),
   docUrl:      text("doc_url"),                         // Google Drive link to a product document; download icon shows only when set
-  orderCount:  integer("order_count").default(0).notNull(),  // orders sent to WhatsApp with this product in them (recordOrder)
+  orderCount:  integer("order_count").default(0).notNull(),  // times bought. Nothing adds to it until a payment gateway confirms payments
   createdAt:   timestamp("created_at").defaultNow().notNull(),
   updatedAt:   timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ─── Store orders (checkout window) ──────────────────────────────
+export const orders = pgTable("orders", {
+  id:         uuid("id").primaryKey().defaultRandom(),      // secret: whoever has it can still edit the unpaid order
+  code:       text("code").notNull().unique(),              // SRC-ORD-7K2M9P, the ID the customer sees
+  status:     text("status").default("pending_payment").notNull(),
+  name:       text("name").notNull(),
+  phone:      text("phone").notNull(),
+  email:      text("email").notNull(),
+  street:     text("street").notNull(),
+  landmark:   text("landmark").default("").notNull(),
+  city:       text("city").notNull(),
+  state:      text("state").notNull(),
+  pincode:    text("pincode").notNull(),
+  items:      jsonb("items").$type<OrderItem[]>().notNull(), // names and prices as they were on the day
+  itemsTotal: integer("items_total").notNull(),             // paise, without delivery
+  createdAt:  timestamp("created_at").defaultNow().notNull(),
+  updatedAt:  timestamp("updated_at").defaultNow().notNull(),
 });
 
 // ─── Projects we've built (home page) ────────────────────────────

@@ -225,7 +225,7 @@ function Body({ product }: { product: Product }) {
         )}
       </div>
 
-      {/* One ordering path: add to cart, then send the cart on WhatsApp */}
+      {/* One ordering path: add to cart, then check out */}
       <div className="border-t border-[var(--rule)] px-4 md:px-8 py-3 flex items-center gap-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
         {!product.inStock ? (
           <p className="flex-1 text-sm text-[var(--mute)]">Out of stock right now. Ask on WhatsApp when it is back.</p>

@@ -3,13 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Product, ProductCategory } from "@/lib/db/schema";
+import { noDelivery, type Delivery } from "@/lib/order";
 import { reconcileCart, type CartLine, type SavedLine, type Section } from "@/lib/store";
 
-// No fallback: a wrong number would send real orders to a stranger. Missing = ordering switched off.
+// For questions only (orders go through Checkout.tsx). No fallback: a wrong number would send customers to a stranger. Missing = the links are hidden.
 export const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
 
-type Details = { name: string; address: string };
-type Persisted = { cart: SavedLine[]; details: Details; ready: boolean };
+type Persisted = { cart: SavedLine[]; details: Delivery; ready: boolean };
 
 type StoreCtx = {
   products: Product[];
@@ -27,8 +27,8 @@ type StoreCtx = {
   bump: number; // changes on every add, to animate the count on the cart button
   flippedId: string | null; // one card flipped at a time, across the whole store
   setFlippedId: (id: string | null | ((id: string | null) => string | null)) => void;
-  details: Details;
-  setDetails: (d: Details) => void;
+  details: Delivery;
+  setDetails: (d: Delivery) => void;
   popupSlug: string | null;
   openProduct: (slug: string) => void;
   closeProduct: () => void;
@@ -55,7 +55,7 @@ function setParam(slug: string | null, how: "pushState" | "replaceState") {
 }
 
 export function StoreProvider({ products, categories, tileImages, ordersClosed, children }: { ordersClosed: boolean; products: Product[]; categories: ProductCategory[]; tileImages: Record<string, string>; children: React.ReactNode }) {
-  const [saved, setSaved] = useState<Persisted>({ cart: [], details: { name: "", address: "" }, ready: false });
+  const [saved, setSaved] = useState<Persisted>({ cart: [], details: noDelivery, ready: false });
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState(0);
   const [flippedId, setFlippedId] = useState<string | null>(null);
@@ -67,11 +67,11 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
 
   // Cart and delivery details survive a refresh. Read after hydration so server and client HTML match.
   useEffect(() => {
-    let cart: SavedLine[] = [], details: Details = { name: "", address: "" };
+    let cart: SavedLine[] = [], details = noDelivery;
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? "{}");
       if (Array.isArray(s.cart)) cart = s.cart.filter((l: SavedLine) => typeof l?.id === "string" && l.qty > 0);
-      if (s.details) details = { name: String(s.details.name ?? ""), address: String(s.details.address ?? "") };
+      if (s.details) details = Object.fromEntries(Object.keys(noDelivery).map((k) => [k, String(s.details[k] ?? "")])) as Delivery;
     } catch {}
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of localStorage after hydration
     setSaved({ cart, details, ready: true });
@@ -99,7 +99,7 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
     if (delta > 0) { buzz(); setBump((b) => b + 1); }
   }, []);
 
-  const setDetails = useCallback((details: Details) => setSaved((s) => ({ ...s, details })), []);
+  const setDetails = useCallback((details: Delivery) => setSaved((s) => ({ ...s, details })), []);
 
   const openProduct = useCallback((slug: string) => {
     const already = new URLSearchParams(window.location.search).has("p");

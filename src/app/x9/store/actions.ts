@@ -10,7 +10,7 @@ import { isDocLink, sectionOf, uniqueSlug, type Section, type Spec } from "@/lib
 const refresh = () => {
   revalidatePath("/x9/store");
   revalidatePath("/x9/3d-print");
-  revalidatePath("/store");
+  revalidatePath("/", "layout"); // products are fetched in the public layout
 };
 
 const SECTION_NAME: Record<Section, string> = { parts: "Components", "3d": "3D Print" };

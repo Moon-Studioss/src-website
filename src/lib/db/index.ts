@@ -7,8 +7,10 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 
 // Node 24 lets each address of a host (Neon has IPv6 + IPv4) try for only 250ms before moving on.
 // On a slower link every address times out and the connection dies with a WebSocket "ErrorEvent"
-// (measured: 5 of 12 fresh connections failed, 0 of 16 with this).
-setDefaultAutoSelectFamilyAttemptTimeout(10_000);
+// (measured: 5 of 12 fresh connections failed at 250ms).
+// Not longer than this either: on a network with dead IPv6 every fresh connection waits it out before
+// trying IPv4 (10s made every page take 12s).
+setDefaultAutoSelectFamilyAttemptTimeout(2_000);
 
 // Force using the `ws` package instead of native fetch/WebSocket.
 // Next.js sometimes polyfills `globalThis.WebSocket` with a buggy implementation

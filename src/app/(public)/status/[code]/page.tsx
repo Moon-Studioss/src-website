@@ -1,73 +1,104 @@
 import { db } from "@/lib/db";
-import { requests } from "@/lib/db/schema";
+import { orders, requests } from "@/lib/db/schema";
+import { codeTail } from "@/lib/code";
+import { inr } from "@/lib/store";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import Navbar from "@/components/Navbar";
-import { ProjectRoute, STAGES } from "@/components/ProjectRoute";
+import { ORDER_STAGES, ProjectRoute, STAGES } from "@/components/ProjectRoute";
 
 export const metadata = {
-  title: "Track Project — SRC e-solutions",
+  title: "Track — SRC e-solutions",
 };
+
+const day = (d: Date | string, year?: "numeric") => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year, timeZone: "Asia/Kolkata" });
+const card = "mt-8 rounded-3xl border border-[var(--rule)] bg-white p-6";
+
+// The code says what it is: SRC-ORD-... is a store order, everything else a project request.
+// Both show only what the owner of the code needs. No name, phone, address or budget:
+// anyone who guesses a code could otherwise read them.
+export default async function StatusPage({ params }: { params: Promise<{ code: string }> }) {
+  const code = `SRC-${codeTail((await params).code)}`;
+  return (
+    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint">
+      <div className="max-w-md mx-auto px-4 pt-8 md:pt-16 pb-16">
+        {code.startsWith("SRC-ORD-") ? <OrderStatus code={code} /> : <ProjectStatus code={code} />}
+      </div>
+    </div>
+  );
+}
+
+function NotFound({ code }: { code: string }) {
+  return (
+    <>
+      <h1 className="font-display text-3xl font-extrabold text-[var(--ink)]">We couldn&apos;t find that code</h1>
+      <p className="mt-3 text-[var(--mute)]">
+        Nothing matches <span className="mono font-bold text-[var(--ink)]">{code}</span>. Check each character and try again.
+      </p>
+      <Link href="/status" className="press mt-8 h-12 rounded-full bg-[var(--ink)] text-white font-semibold grid place-items-center">Try another code</Link>
+    </>
+  );
+}
+
+async function OrderStatus({ code }: { code: string }) {
+  const [order] = await db
+    .select({ status: orders.status, items: orders.items, itemsTotal: orders.itemsTotal, createdAt: orders.createdAt })
+    .from(orders)
+    .where(eq(orders.code, code))
+    .limit(1);
+  if (!order) return <NotFound code={code} />;
+  const count = order.items.reduce((n, i) => n + i.qty, 0);
+
+  return (
+    <>
+      <p className="mono text-sm font-semibold text-[var(--mute)]">Tracking {code}</p>
+      <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight text-[var(--ink)]">Your order of {count} item{count === 1 ? "" : "s"}</h1>
+      <p className="mt-2 text-sm text-[var(--mute)]">Started {day(order.createdAt, "numeric")}</p>
+      <div className={card}>
+        <ProjectRoute stages={ORDER_STAGES} current={Math.max(0, ORDER_STAGES.findIndex((s) => s.status === order.status))} />
+      </div>
+      <ul className="mt-4 rounded-3xl border border-[var(--rule)] bg-white p-6 space-y-2 text-[15px] text-[var(--ink)]">
+        {order.items.map((i) => (
+          <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0">{i.name} <span className="text-[var(--mute)]">× {i.qty}</span></span><span className="shrink-0 tabular">{inr(i.price * i.qty)}</span></li>
+        ))}
+        <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
+      </ul>
+    </>
+  );
+}
 
 // Admin saves "in_progress"; older code used "in-progress".
 const stageIndex = (status: string) => STAGES.findIndex((s) => s.status === status.replace("-", "_"));
 
-export default async function StatusPage({ params }: { params: Promise<{ code: string }> }) {
-  const code = (await params).code.toUpperCase();
-  if (!code.startsWith("SRC-")) return notFound();
-
-  // Only what the student needs to see. No name, college or budget:
-  // anyone who guesses a code could otherwise read them.
+async function ProjectStatus({ code }: { code: string }) {
   const [req] = await db
-    .select({ refCode: requests.refCode, title: requests.title, status: requests.status, deadline: requests.deadline, createdAt: requests.createdAt })
+    .select({ title: requests.title, status: requests.status, deadline: requests.deadline, createdAt: requests.createdAt })
     .from(requests)
     .where(eq(requests.refCode, code))
     .limit(1);
+  if (!req) return <NotFound code={code} />;
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] grid-texture-faint">
-      <Navbar />
-      <div className="max-w-md mx-auto px-4 pt-12 md:pt-32 pb-16">
-        {!req ? (
-          <>
-            <h1 className="font-display text-3xl font-extrabold text-[var(--ink)]">We couldn&apos;t find that code</h1>
-            <p className="mt-3 text-[var(--mute)]">
-              No request matches <span className="mono font-bold text-[var(--ink)]">{code}</span>. Check each character and try again.
-            </p>
-            <div className="mt-8 flex flex-col gap-3">
-              <Link href="/status" className="press h-12 rounded-full bg-[var(--ink)] text-white font-semibold grid place-items-center">Try another code</Link>
-              <Link href="/submit" className="press h-12 rounded-full border border-[var(--rule)] bg-white text-[var(--ink)] font-semibold grid place-items-center">Submit a new request</Link>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="mono text-sm font-semibold text-[var(--mute)]">Tracking {req.refCode}</p>
-            <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight text-[var(--ink)] break-words">{req.title}</h1>
-            <p className="mt-2 text-sm text-[var(--mute)]">
-              Sent {new Date(req.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-              {", due "}{new Date(req.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-            </p>
+    <>
+      <p className="mono text-sm font-semibold text-[var(--mute)]">Tracking {code}</p>
+      <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight text-[var(--ink)] break-words">{req.title}</h1>
+      <p className="mt-2 text-sm text-[var(--mute)]">Sent {day(req.createdAt)}, due {day(req.deadline, "numeric")}</p>
 
-            {req.status === "rejected" ? (
-              <div className="mt-8 rounded-3xl border border-[var(--rule)] bg-white p-6">
-                <h2 className="font-display text-2xl font-extrabold text-[var(--ink)]">Not this time</h2>
-                <p className="mt-2 text-[var(--mute)]">
-                  We couldn&apos;t take this project. We may be fully booked, or it wasn&apos;t the right fit. You&apos;re welcome to try again.
-                </p>
-                <div className="mt-6 flex flex-col gap-3">
-                  <Link href="/#ideas" className="press h-12 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">Get another idea</Link>
-                  <Link href="/submit" className="press h-12 rounded-full border border-[var(--rule)] text-[var(--ink)] font-semibold grid place-items-center">Submit a new request</Link>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-8 rounded-3xl border border-[var(--rule)] bg-white p-6">
-                <ProjectRoute current={Math.max(0, stageIndex(req.status))} />
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+      {req.status === "rejected" ? (
+        <div className={card}>
+          <h2 className="font-display text-2xl font-extrabold text-[var(--ink)]">Not this time</h2>
+          <p className="mt-2 text-[var(--mute)]">
+            We couldn&apos;t take this project. We may be fully booked, or it wasn&apos;t the right fit. You&apos;re welcome to try again.
+          </p>
+          <div className="mt-6 flex flex-col gap-3">
+            <Link href="/build#ideas" className="press h-12 rounded-full bg-[var(--hi)] text-[var(--ink)] font-semibold grid place-items-center">Get another idea</Link>
+            <Link href="/submit" className="press h-12 rounded-full border border-[var(--rule)] text-[var(--ink)] font-semibold grid place-items-center">Submit a new request</Link>
+          </div>
+        </div>
+      ) : (
+        <div className={card}>
+          <ProjectRoute current={Math.max(0, stageIndex(req.status))} />
+        </div>
+      )}
+    </>
   );
 }

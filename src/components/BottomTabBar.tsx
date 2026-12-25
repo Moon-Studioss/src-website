@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Home, ShoppingBag, Plus, MapPin } from "lucide-react";
-import type { Section } from "@/lib/store";
+import { Cpu, Home, Plus, MapPin } from "lucide-react";
+import { useStore } from "@/app/(public)/store/StoreContext";
 import { PrintIcon } from "./PrintIcon";
 
 // App-style navigation for phones. Hides while scrolling down, returns on
 // scroll up or at the page bottom. Hidden on /submit (form = focus mode), shown on /submitted.
-// Store pages render their own (StoreDock), because only they know which `section` a category is in.
-export function BottomTabBar({ section }: { section?: Section }) {
+export function BottomTabBar() {
+  const { section } = useStore();
   const pathname = usePathname() ?? "/";
+  const searching = !!useSearchParams().get("q"); // results mix both sections, so neither is marked
   const [hidden, setHidden] = useState(false);
   const lastY = useRef(0);
 
@@ -35,15 +36,16 @@ export function BottomTabBar({ section }: { section?: Section }) {
     setHidden(false);
   }
 
-  if (pathname === "/submit" || (!section && pathname.startsWith("/store"))) return null;
+  if (pathname === "/submit") return null;
+  const inStore = pathname.startsWith("/store") && !searching;
 
   // Left and right groups flank a fixed-width centre, so + stays exactly in the middle.
   const left = [
     { href: "/", label: "Home", icon: Home, active: pathname === "/" },
-    { href: "/store", label: "Store", icon: ShoppingBag, active: section === "parts" },
+    { href: "/store", label: "Components", icon: Cpu, active: inStore && section === "parts" },
   ];
   const right = [
-    { href: "/store?s=3d", label: "Printables", icon: PrintIcon, active: section === "3d" },
+    { href: "/store?s=3d", label: "Printables", icon: PrintIcon, active: inStore && section === "3d" },
     { href: "/status", label: "Track", icon: MapPin, active: pathname.startsWith("/status") },
   ];
 
@@ -80,7 +82,8 @@ export function BottomTabBar({ section }: { section?: Section }) {
         <div className="flex items-end" style={{ height: "var(--tab-h)" }}>
           <ul className="flex flex-1 h-full items-end">{left.map(tab)}</ul>
           <Link
-            href="/submit"
+            href="/build"
+            aria-current={pathname === "/build" ? "page" : undefined}
             className="press w-[76px] shrink-0 flex flex-col items-center justify-end gap-1 pb-2 h-full text-[11px] font-medium text-[var(--ink)]"
           >
             <span

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpDown, Check as Tick, ChevronDown, Package, SlidersHorizontal, X } from "lucide-react";
@@ -62,10 +63,9 @@ function Check({ label, count, checked, onChange, toggle }: { label: string; cou
   );
 }
 
-// Product grid with a filter sidebar and sort. Used by category pages, search results and the shop front.
-// `children` (the shop front's rows) sit above the full list until a filter or a sort is picked.
-// Ticked categories each get their own heading. Without a page `title` the plain list gets one too.
-export function CatalogView({ title, crumb, nav, products, noun = "part", children }: { title?: string; crumb?: React.ReactNode; nav?: React.ReactNode; products: Product[]; noun?: string; children?: React.ReactNode }) {
+// Page heading, then a product grid with a filter sidebar and sort. Used by Components, Printables, category pages and search.
+// Ticked categories each get their own heading.
+export function CatalogView({ title, sub, art, crumb, nav, products, noun = "part" }: { title: string; sub?: React.ReactNode; art?: string; crumb?: { href: string; label: string }; nav?: React.ReactNode; products: Product[]; noun?: string }) {
   const [f, setF] = useState<Filters>(noFilters);
   const [sheet, setSheet] = useState(false);
   const top = useRef<HTMLElement>(null);
@@ -79,17 +79,15 @@ export function CatalogView({ title, crumb, nav, products, noun = "part", childr
   const stops = useMemo(() => priceStops([...store.products.filter((p) => sectionOf(p, store.categories) === store.section), ...products]), [store.products, store.categories, store.section, products]);
 
   const active = Number(f.inStockOnly) + Number(f.min != null || f.max != null) + f.categories.length + f.brands.length;
-  const browsing = children != null && active === 0 && f.sort === "featured";
   // Results start at the top of this block, so bring it back if the page is scrolled past it
   const update = (next: Filters) => {
     setF(next);
     if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView();
   };
-  // On the shop front, clearing also drops the sort, which brings the rows back
-  const reset = () => update(children != null ? noFilters : { ...noFilters, sort: f.sort });
+  const reset = () => update({ ...noFilters, sort: f.sort });
   const groups = f.categories.length
     ? categories.filter(([c]) => f.categories.includes(c)).map(([c]) => ({ heading: c, items: shown.filter((p) => p.category === c) })).filter((g) => g.items.length > 0)
-    : [{ heading: title ? null : `${active ? "Matching" : "All"} ${noun}s`, items: shown }];
+    : [{ heading: null, items: shown }];
 
   const panel = (
     <div>
@@ -119,14 +117,26 @@ export function CatalogView({ title, crumb, nav, products, noun = "part", childr
   );
 
   return (
-    <section ref={top} className="max-w-6xl mx-auto px-4 md:px-6 pt-6 md:pt-8 md:scroll-mt-10">
-      {crumb}
-      {title && <h1 className="mt-1 mb-6 font-display text-3xl md:text-5xl font-extrabold leading-[1.05] text-[var(--ink)]">{title}</h1>}
-      {nav}
-
-      {/* Shop front: the sidebar steps out into the empty page margin, as far as the screen allows (6rem at most) */}
-      <div className={`flex gap-8 items-start ${title || !filters ? "" : "lg:ml-[clamp(-6rem,calc((72rem-100vw)/2),0rem)]"}`}>
-        {filters && <aside aria-label="Filters" className="hidden lg:block w-60 shrink-0 sticky top-20 max-h-[calc(100svh-6rem)] overflow-y-auto rounded-2xl border border-[var(--rule)] bg-white p-5">
+    <>
+    <div className="grid-texture-faint border-b border-[var(--rule)]">
+      <div className="relative max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-7">
+        {art && <img src={art} alt="" className="pointer-events-none absolute right-4 md:right-10 top-3 md:top-4 h-20 md:h-28 max-w-[34%] object-contain drop-shadow-[0_10px_8px_rgb(22_35_58/.22)]" />}
+        <div className={art ? "max-w-[64%] md:max-w-[70%]" : ""}>
+          <nav aria-label="Breadcrumb" className="text-sm text-[var(--mute)]">
+            <Link href="/" className="font-semibold hover:text-[var(--ink)]">Home</Link> <span aria-hidden>›</span>{" "}
+            {crumb && <><Link href={crumb.href} className="font-semibold hover:text-[var(--ink)]">{crumb.label}</Link> <span aria-hidden className="max-md:hidden">›</span>{" "}</>}
+            {/* Phones: under a category the heading right below already says it, and it would wrap */}
+            <span aria-current="page" className={crumb ? "max-md:sr-only" : ""}>{title}</span>
+          </nav>
+          <h1 className="mt-1.5 font-display text-3xl md:text-5xl font-extrabold leading-[1.05] text-[var(--ink)] break-words">{title}</h1>
+          {sub && <p className="mt-1.5 md:mt-2 text-[15px] md:text-lg max-w-[68ch] text-pretty text-[var(--mute)]">{sub}</p>}
+        </div>
+        {nav}
+      </div>
+    </div>
+    <section ref={top} className="max-w-7xl mx-auto px-4 md:px-6 pt-5 md:pt-8">
+      <div className="flex gap-8 items-start">
+        {filters && <aside aria-label="Filters" className="hidden lg:block w-60 shrink-0 sticky top-[calc(var(--nav-h)+1rem)] max-h-[calc(100svh-var(--nav-h)-2rem)] overflow-y-auto rounded-2xl border border-[var(--rule)] bg-white p-5">
           <div className="flex items-center justify-between h-6 mb-4">
             <h2 className="font-display text-lg font-extrabold text-[var(--ink)]">Filters</h2>
             {active > 0 && <button type="button" onClick={reset} className="text-sm font-semibold text-[var(--ink)] underline underline-offset-4">Clear all</button>}
@@ -161,7 +171,6 @@ export function CatalogView({ title, crumb, nav, products, noun = "part", childr
             </div>
           </div>
 
-          {browsing && children}
           {shown.length === 0 ? (
             <div className="py-20 text-center rounded-3xl border border-dashed border-[var(--rule)] bg-white">
               <Package size={40} className="mx-auto mb-3 text-[var(--rule)]" />
@@ -175,7 +184,7 @@ export function CatalogView({ title, crumb, nav, products, noun = "part", childr
               {groups.map(({ heading, items }) => (
                 <section key={heading ?? "all"} aria-label={heading ?? undefined}>
                   {heading && <h2 className="mb-5 font-display text-2xl md:text-3xl font-extrabold text-[var(--ink)]">{heading}</h2>}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4">
+                  <div className={`grid grid-cols-2 sm:grid-cols-3 ${filters ? "xl:grid-cols-4" : "lg:grid-cols-4 xl:grid-cols-5"} gap-3 md:gap-4`}>
                     {items.map((p) => <ProductCard key={p.id} product={p} />)}
                   </div>
                 </section>
@@ -209,5 +218,6 @@ export function CatalogView({ title, crumb, nav, products, noun = "part", childr
         )}
       </AnimatePresence>
     </section>
+    </>
   );
 }

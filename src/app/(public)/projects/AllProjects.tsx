@@ -13,7 +13,7 @@ export function AllProjects({ projects }: { projects: Project[] }) {
 
   return (
     <main className="min-h-svh bg-[var(--paper)] grid-texture-faint">
-      <div className="max-w-6xl mx-auto px-4 md:px-6 pt-10 md:pt-28 pb-16 md:pb-24">
+      <div className="max-w-6xl mx-auto px-4 md:px-6 pt-8 md:pt-14 pb-16 md:pb-24">
         <div className="mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div>
             <h1 className="font-display text-4xl md:text-5xl font-extrabold text-[var(--ink)]">Projects we&apos;ve built</h1>

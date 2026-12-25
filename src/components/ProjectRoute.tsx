@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Inbox, Eye, CircleCheck, CookingPot, GraduationCap, Check, ArrowDown } from "lucide-react";
+import { Inbox, Eye, CircleCheck, CookingPot, GraduationCap, Check, ArrowDown, House, Package, Truck, Wallet } from "lucide-react";
 
 // The delivery-style route a project travels. Used twice so it feels familiar:
 //   - home page "How it works" (no `current`): every stage explained
@@ -22,19 +22,28 @@ export const STAGES = [
     now: "Delivered. All the best for your review!" },
 ] as const;
 
-export function ProjectRoute({ current }: { current?: number }) {
+// A store order's route. "pending_payment" is the only status set today; the payment gateway and Admin will set the others.
+export const ORDER_STAGES = [
+  { status: "pending_payment", label: "Waiting for payment", icon: Wallet, explain: "", now: "Your details are saved. Online payment is under build, so nothing has been charged yet." },
+  { status: "paid", label: "Packing", icon: Package, explain: "", now: "Paid. We're packing your parts." },
+  { status: "shipped", label: "On the way", icon: Truck, explain: "", now: "Your parcel is with the courier." },
+  { status: "delivered", label: "Delivered", icon: House, explain: "", now: "Delivered. Happy building!" },
+] as const;
+
+export function ProjectRoute({ current, stages = STAGES }: { current?: number; stages?: typeof STAGES | typeof ORDER_STAGES }) {
+  const drawn = stages === STAGES; // the icon animations are drawn for the project icons only
   const tracking = current !== undefined;
   return (
     <ol className={`relative grid gap-0 route-play ${tracking ? "route-track" : "md:grid-cols-5 md:gap-6"}`}>
-      {STAGES.map((s, i) => {
+      {stages.map((s, i) => {
         const state = !tracking ? "info" : i < current ? "done" : i === current ? "now" : "next";
         const Icon = state === "done" ? Check : s.icon;
-        const last = i === STAGES.length - 1;
+        const last = i === stages.length - 1;
         return (
           <li
             key={s.status}
             style={{ "--i": tracking ? 0 : i } as CSSProperties}
-            className={`relative flex gap-4 ${!tracking || state === "now" ? `route-s${i}` : ""} ${tracking ? "pb-7" : "pb-8 md:pb-0 md:flex-col md:gap-3"} last:pb-0`}
+            className={`relative flex gap-4 ${drawn && (!tracking || state === "now") ? `route-s${i}` : ""} ${tracking ? "pb-7" : "pb-8 md:pb-0 md:flex-col md:gap-3"} last:pb-0`}
           >
             {/* connector line */}
             {!last && (
@@ -58,7 +67,7 @@ export function ProjectRoute({ current }: { current?: number }) {
               }}
             >
               <Icon size={18} strokeWidth={2.2} className="route-ic" />
-              {(!tracking || state === "now") && <StageFx i={i} />}
+              {drawn && (!tracking || state === "now") && <StageFx i={i} />}
             </span>
             <div className="min-w-0 pt-1.5 md:pt-0">
               <p className={`font-semibold ${state === "next" ? "text-[var(--mute)]" : "text-[var(--ink)]"}`}>{s.label}</p>

@@ -1,7 +1,7 @@
 // Self-check for the store helpers. Run: node src/lib/store.check.ts
 import assert from "node:assert/strict";
 import type { Product } from "./db/schema.ts";
-import { filterSort, isDocLink, noFilters, orderMessage, parseSpecs, percentOff, pickTileImages, popularProducts, priceStops, reconcileCart, searchProducts, sectionOf, slugify, uniqueSlug, whatsappLink } from "./store.ts";
+import { filterSort, isDocLink, noFilters, parseSpecs, percentOff, pickTileImages, popularProducts, priceStops, reconcileCart, searchProducts, sectionOf, slugify, uniqueSlug, whatsappLink } from "./store.ts";
 
 const P = (o: Partial<Product>): Product => ({
   id: "x", name: "Item", description: null, price: 10000, category: null, images: [], inStock: true, featured: false,
@@ -73,9 +73,7 @@ const lines = reconcileCart([{ id: "a", qty: 2 }, { id: "b", qty: 1 }, { id: "go
 assert.deepEqual(lines.map((l) => [l.product.id, l.qty]), [["a", 2], ["c", 99]]);
 
 // Message
-const msg = orderMessage([{ product: a, qty: 2 }], { name: " Rahul ", address: "12 MG Road\nVijayawada 520010" }, "SRC-A7K2");
-assert.equal(msg, "New order SRC-A7K2\n• Alpha × 2 — ₹100\nItems total: ₹100\n\nName: Rahul\nDelivery: 12 MG Road, Vijayawada 520010");
-assert.ok(whatsappLink("919876543210", msg).startsWith("https://wa.me/919876543210?text=New%20order%20SRC-A7K2"));
+assert.ok(whatsappLink("919876543210", "Hi & bye").endsWith("919876543210?text=Hi%20%26%20bye"));
 
 // Category tile photo: random, but only ever from that category's own products
 const cats = [{ id: "c1", name: "Sensors" }, { id: "c2", name: "Modules" }, { id: "c3", name: "Empty" }, { id: "c4", name: "NoPhotos" }];

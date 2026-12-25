@@ -9,7 +9,7 @@ import { db, withRetry } from "@/lib/db";
 import { projects } from "@/lib/db/schema";
 import { cleanProject, uploadKey, type ProjectInput } from "@/lib/projects";
 
-const refresh = () => { revalidatePath("/x9/projects"); revalidatePath("/"); revalidatePath("/projects"); };
+const refresh = () => { revalidatePath("/x9/projects"); revalidatePath("/build"); revalidatePath("/projects"); };
 
 const photoOf = async (id: string) => (await withRetry(() => db.select({ image: projects.image }).from(projects).where(eq(projects.id, id))))[0]?.image;
 

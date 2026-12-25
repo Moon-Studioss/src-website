@@ -1,17 +1,3 @@
-// ─── Reference code generator ────────────────────────────────────
-// Format: SRC-XXXX where X is uppercase alphanumeric
-// e.g. SRC-7K2M, SRC-A4BQ
-
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I to avoid confusion
-
-export function generateRefCode(): string {
-  let code = "";
-  for (let i = 0; i < 4; i++) {
-    code += CHARS[Math.floor(Math.random() * CHARS.length)];
-  }
-  return `SRC-${code}`;
-}
-
 // ─── Urgency helpers ─────────────────────────────────────────────
 export type UrgencyLevel = "overdue" | "critical" | "normal" | "comfortable";
 

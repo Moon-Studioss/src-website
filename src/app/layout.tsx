@@ -31,10 +31,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SRC e-solutions — Turn Your Project Idea Into a Working Prototype",
+  title: "SRC e-solutions — Electronic Components, 3D Prints & Student Projects",
   description:
-    "Submit your student project idea online. We review every request personally and build web, mobile, ML/AI, IoT, and software projects end-to-end.",
+    "Shop sensors, microcontrollers, modules and 3D-printed parts from SRC e-solutions, Vijayawada. Order online without a login, or let us build your student project.",
   keywords: [
+    "electronic components",
+    "arduino",
+    "sensors",
+    "3D printed parts",
     "student project development",
     "project prototype",
     "college project help",
@@ -44,9 +48,9 @@ export const metadata: Metadata = {
     "mobile app development",
   ],
   openGraph: {
-    title: "SRC e-solutions — From Idea to Working Prototype",
+    title: "SRC e-solutions — Components, 3D Prints & Student Projects",
     description:
-      "Submit your project requirement once. We review and reach out if we can take it up.",
+      "Parts for your project, 3D prints, and a team that can build the whole thing.",
     type: "website",
   },
 };

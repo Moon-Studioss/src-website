@@ -143,19 +143,4 @@ export function reconcileCart(saved: SavedLine[], products: Product[]): CartLine
   });
 }
 
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const orderCode = () => "SRC-" + Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
-
-export function orderMessage(lines: CartLine[], who: { name: string; address: string }, code: string): string {
-  const total = lines.reduce((s, { product, qty }) => s + product.price * qty, 0);
-  return [
-    `New order ${code}`,
-    ...lines.map(({ product, qty }) => `• ${product.name} × ${qty} — ${inr(product.price * qty)}`),
-    `Items total: ${inr(total)}`,
-    "",
-    `Name: ${who.name.trim()}`,
-    `Delivery: ${who.address.trim().replace(/\s*\n\s*/g, ", ")}`,
-  ].join("\n");
-}
-
 export const whatsappLink = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
