@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect, useRef } from "react";
 import {
   addProduct, updateProduct, deleteProduct,
-  toggleProductStock,
+  toggleProductStock, setProductStock,
 } from "./actions";
 import { Package, Tag, Plus, Trash2, CheckCircle2, XCircle, Star, StarOff, X, ChevronDown, Check, Copy } from "lucide-react";
 import type { Product, ProductCategory } from "@/lib/db/schema";
@@ -17,11 +17,32 @@ type Props = {
 
 const emptyForm = {
   name: "", description: "", price: "", mrp: "", category: "", brand: "", sku: "",
-  highlights: "", specs: "", images: "", inStock: true, featured: false, docUrl: "",
+  highlights: "", specs: "", images: "", inStock: true, stock: "", featured: false, docUrl: "",
 };
 
 const fieldLabel = "block text-xs font-semibold text-[var(--mute)] mb-1.5 uppercase tracking-wider";
 const fieldInput = "w-full text-sm border px-3 py-2 rounded-lg outline-none focus:border-[var(--ink)] transition-colors";
+
+// "" = not counted (null), a whole number = how many are left, anything else = undefined
+const readCount = (v: string) => (v.trim() === "" ? null : /^\d{1,5}$/.test(v.trim()) ? Number(v) : undefined);
+
+// Quantity box in the product list: saves on Enter or when you leave it. Paid orders lower the same number.
+function QtyBox({ product, onSave }: { product: Product; onSave: (stock: number | null) => void }) {
+  const now = product.stock?.toString() ?? "";
+  const [draft, setDraft] = useState(now);
+  const save = () => {
+    const n = readCount(draft);
+    if (n === undefined) setDraft(now); else if (n !== product.stock) onSave(n);
+  };
+  return (
+    <label className="inline-flex items-center gap-1.5 text-xs text-[var(--mute)]" onClick={(e) => e.stopPropagation()}>
+      <span className="sm:hidden">Qty</span>
+      <input inputMode="numeric" value={draft} maxLength={5} placeholder="–" aria-label={`Quantity of ${product.name}`} title="Empty = not counted"
+        onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setDraft(now); }}
+        className="w-14 h-8 text-center text-sm font-bold text-[var(--ink)] tabular-nums border rounded-lg bg-white outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)]" style={{ borderColor: "var(--rule)" }} />
+    </label>
+  );
+}
 
 function CustomSelect({ value, onChange, options, placeholder = "Select...", className = "min-w-[140px]" }: { 
   value: string, 
@@ -88,6 +109,8 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
   const [filterStock, setFilterStock] = useState("all");
   const [isPending, startTransition] = useTransition();
   const [saveError, setSaveError] = useState("");
+  const [listError, setListError] = useState("");
+  const [qtyKey, setQtyKey] = useState(0);
 
   // ─── Stats ──────────────────────────────────────────────────────
   const total = products.length;
@@ -120,12 +143,13 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
     specs: specsToText(p.specs),
     images: (p.images as string[] ?? []).join("\n"),
     inStock: p.inStock,
+    stock: p.stock?.toString() ?? "",
     featured: p.featured,
     docUrl: p.docUrl ?? "",
   });
   const openEdit = (p: Product) => { setEditingProduct(p); setForm(formFrom(p)); setShowForm(true); };
-  // Start a new product from an existing one (SKU is unique per part, so it is cleared)
-  const openDuplicate = (p: Product) => { setEditingProduct(null); setForm({ ...formFrom(p), sku: "" }); setShowForm(true); };
+  // Start a new product from an existing one (SKU and quantity belong to one part, so they are cleared)
+  const openDuplicate = (p: Product) => { setEditingProduct(null); setForm({ ...formFrom(p), sku: "", stock: "" }); setShowForm(true); };
   const closeForm = () => { setShowForm(false); setEditingProduct(null); setSaveError(""); };
 
   const imageList = parseLines(form.images);
@@ -139,11 +163,12 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
   };
 
   const docBad = !isDocLink(form.docUrl.trim());
+  const stockNum = readCount(form.stock);
   const catMissing = section === "3d" && !form.category.trim();
 
   const handleSave = () => {
     const priceNum = parseFloat(form.price);
-    if (!form.name.trim() || isNaN(priceNum) || priceNum <= 0 || docBad || catMissing) return;
+    if (!form.name.trim() || isNaN(priceNum) || priceNum <= 0 || docBad || catMissing || stockNum === undefined) return;
     const mrpNum = parseFloat(form.mrp);
     const data = {
       name: form.name.trim(),
@@ -156,7 +181,8 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
       images: imageList,
       highlights: parseLines(form.highlights),
       specs: parseSpecs(form.specs),
-      inStock: form.inStock,
+      inStock: form.inStock && stockNum !== 0,
+      stock: stockNum,
       featured: form.featured,
       docUrl: form.docUrl.trim(),
     };
@@ -164,7 +190,8 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
       setSaveError("");
       try {
       if (editingProduct) {
-        await updateProduct(editingProduct.id, data, section);
+        const { error } = await updateProduct(editingProduct.id, data, section, editingProduct.stock);
+        if (error) { setSaveError(error); return; }
         setProducts(prev => prev.map(p => p.id === editingProduct.id
           ? { ...p, ...data, price: Math.round(priceNum * 100), mrp: data.mrp && data.mrp > priceNum ? Math.round(data.mrp * 100) : null, brand: data.brand.trim() || null, sku: data.sku.trim() || null, category: data.category || null, description: data.description || null, docUrl: data.docUrl || null, updatedAt: new Date() }
           : p));
@@ -183,6 +210,15 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
   const handleToggleStock = (id: string, current: boolean) => {
     setProducts(prev => prev.map(p => p.id === id ? { ...p, inStock: !current } : p));
     startTransition(async () => { await toggleProductStock(id, !current); });
+  };
+
+  const handleQty = (p: Product, stock: number | null) => {
+    setListError("");
+    startTransition(async () => {
+      const { error } = await setProductStock(p.id, stock, p.stock).catch(() => ({ error: "Could not save the quantity. Please try again." }));
+      if (error) { setListError(error); setQtyKey((k) => k + 1); return; } // the box goes back to the last saved number
+      setProducts(prev => prev.map(x => x.id === p.id ? { ...x, stock, inStock: stock === null ? x.inStock : stock > 0 } : x));
+    });
   };
 
   const confirmDelete = (id: string) => setDeletingId(id);
@@ -269,8 +305,11 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
             <span className="text-xs text-[var(--mute)]">{filtered.length} item{filtered.length !== 1 ? "s" : ""}</span>
           </div>
 
+          {listError && <p role="alert" className="text-sm font-semibold" style={{ color: "#B42318" }}>{listError}</p>}
+          <p className="text-xs text-[var(--mute)]">Qty goes down by itself when an order is paid, or when you confirm a cash on delivery order. Leave it empty if you don&apos;t count that product.</p>
+
           {/* Product Table */}
-          <div className="pop bg-white border rounded-xl overflow-hidden" style={{ borderColor: "var(--rule)" }}>
+          <div className="pop bg-white border rounded-xl overflow-x-auto" style={{ borderColor: "var(--rule)" }}>
             {filtered.length === 0 ? (
               <div className="p-10 text-center text-[var(--mute)] text-sm">
                 <Package size={32} className="mx-auto mb-3 opacity-30" />
@@ -289,7 +328,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                 </thead>
                 <tbody className="divide-y block sm:table-row-group" style={{ borderColor: "var(--rule)" }}>
                   {filtered.map(p => (
-                    <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) openEdit(p); }} className="cursor-pointer hover:bg-[var(--hi-soft)]/40 transition-colors block sm:table-row border-b sm:border-b-0 last:border-b-0">
+                    <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, label")) openEdit(p); }} className="cursor-pointer hover:bg-[var(--hi-soft)]/40 transition-colors block sm:table-row border-b sm:border-b-0 last:border-b-0">
                       <td className="px-4 py-4 w-full block sm:table-cell">
                         <div className="flex items-start sm:items-center gap-4">
                           {(p.images as string[])?.[0] ? (
@@ -300,7 +339,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-[var(--ink)] flex items-center gap-1.5 truncate">
+                            <div className="font-semibold text-[var(--ink)] flex items-center gap-1.5 truncate sm:whitespace-normal">
                               {p.name}
                               {p.featured && <Star size={14} className="text-yellow-500 fill-yellow-500 shrink-0" />}
                             </div>
@@ -311,9 +350,11 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-bold text-[var(--ink)] text-sm">{formatPrice(p.price)}</span>
                                 {p.category && <span className="text-[10px] bg-gray-100 text-[var(--mute)] px-2 py-0.5 rounded uppercase tracking-wider font-semibold">{p.category}</span>}
+                                <span className="ml-auto"><QtyBox key={`${p.stock} ${qtyKey}`} product={p} onSave={(n) => handleQty(p, n)} /></span>
                               </div>
                               <div className="flex items-center gap-2">
                                 <button
+                                  disabled={p.stock === 0}
                                   onClick={() => handleToggleStock(p.id, p.inStock)}
                                   className={`flex-1 py-1.5 text-xs font-bold rounded-lg border transition-all ${
                                     p.inStock
@@ -343,7 +384,10 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                       </td>
                       <td className="px-4 py-4 font-semibold text-[var(--ink)] align-middle whitespace-nowrap hidden sm:table-cell">{formatPrice(p.price)}</td>
                       <td className="px-4 py-4 align-middle hidden sm:table-cell">
+                        <div className="flex items-center gap-2">
+                        <QtyBox key={`${p.stock} ${qtyKey}`} product={p} onSave={(n) => handleQty(p, n)} />
                         <button
+                          disabled={p.stock === 0} title={p.stock === 0 ? "Add a quantity first" : undefined}
                           onClick={() => handleToggleStock(p.id, p.inStock)}
                           className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
                             p.inStock
@@ -353,6 +397,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                         >
                           {p.inStock ? "In Stock" : "Out of Stock"}
                         </button>
+                        </div>
                       </td>
                       <td className="px-4 py-4 align-middle hidden sm:table-cell">
                         <div className="flex items-center gap-2 justify-end">
@@ -560,6 +605,15 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
                   </div>
                 )}
               </div>
+              <div>
+                <label htmlFor="stock-qty" className={fieldLabel}>Quantity in stock</label>
+                <input id="stock-qty" inputMode="numeric" value={form.stock} maxLength={5}
+                  onChange={e => { const v = e.target.value; setForm(f => ({ ...f, stock: v, inStock: v.trim() === "" ? f.inStock : Number(v) !== 0 })); }}
+                  placeholder="e.g. 10" aria-invalid={stockNum === undefined} aria-describedby="stock-hint" className={fieldInput} style={{ borderColor: stockNum === undefined ? "#B42318" : "var(--rule)" }} />
+                <p id="stock-hint" className="mt-1 text-xs" style={{ color: stockNum === undefined ? "#B42318" : "var(--mute)" }}>
+                  {stockNum === undefined ? "Type a whole number, like 10." : "Goes down when an order is paid or confirmed. Leave it empty if you don't count this product."}
+                </p>
+              </div>
               {/* Toggles */}
               <div className="flex gap-6">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -593,7 +647,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
               </button>
               <button
                 onClick={handleSave}
-                disabled={!form.name.trim() || !form.price || docBad || catMissing || isPending}
+                disabled={!form.name.trim() || !form.price || docBad || catMissing || stockNum === undefined || isPending}
                 className="press px-6 py-2 text-sm font-bold bg-[var(--hi)] text-[var(--ink)] rounded-lg hover:opacity-90 disabled:opacity-40 transition-all shadow-sm"
               >
                 {isPending ? "Saving..." : editingProduct ? "Save Changes" : "Add Product"}

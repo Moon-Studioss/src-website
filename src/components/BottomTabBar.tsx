@@ -82,8 +82,8 @@ export function BottomTabBar() {
         <div className="flex items-end" style={{ height: "var(--tab-h)" }}>
           <ul className="flex flex-1 h-full items-end">{left.map(tab)}</ul>
           <Link
-            href="/build"
-            aria-current={pathname === "/build" ? "page" : undefined}
+            // First tap: the Build a project page. Tapped again there: the form
+            href={pathname === "/build" ? "/submit" : "/build"}
             className="press w-[76px] shrink-0 flex flex-col items-center justify-end gap-1 pb-2 h-full text-[11px] font-medium text-[var(--ink)]"
           >
             <span
@@ -92,7 +92,7 @@ export function BottomTabBar() {
             >
               <Plus size={24} strokeWidth={2.6} />
             </span>
-            Build
+            {pathname === "/build" ? "Submit" : "Build"}
           </Link>
           <ul className="flex flex-1 h-full items-end">{right.map(tab)}</ul>
         </div>

@@ -95,6 +95,7 @@ export const products = pgTable("products", {
   category:    text("category"),                        // free-form text, linked to productCategories.name
   images:      jsonb("images").$type<string[]>().default([]),
   inStock:     boolean("in_stock").default(true).notNull(),
+  stock:       integer("stock"),                        // how many are left. null = not counted. 0 always comes with inStock = false
   featured:    boolean("featured").default(false).notNull(),
   slug:        text("slug").unique(),                   // /store?p=<slug>; set once on create, never changes on rename
   sku:         text("sku"),
@@ -103,7 +104,7 @@ export const products = pgTable("products", {
   highlights:  jsonb("highlights").$type<string[]>().default([]),
   specs:       jsonb("specs").$type<{ label: string; value: string }[]>().default([]),
   docUrl:      text("doc_url"),                         // Google Drive link to a product document; download icon shows only when set
-  orderCount:  integer("order_count").default(0).notNull(),  // times bought. Nothing adds to it until a payment gateway confirms payments
+  orderCount:  integer("order_count").default(0).notNull(),  // paid orders with this product in them (lib/orders.ts)
   createdAt:   timestamp("created_at").defaultNow().notNull(),
   updatedAt:   timestamp("updated_at").defaultNow().notNull(),
 });
@@ -112,7 +113,8 @@ export const products = pgTable("products", {
 export const orders = pgTable("orders", {
   id:         uuid("id").primaryKey().defaultRandom(),      // secret: whoever has it can still edit the unpaid order
   code:       text("code").notNull().unique(),              // SRC-ORD-7K2M9P, the ID the customer sees
-  status:     text("status").default("pending_payment").notNull(),
+  status:     text("status").default("pending_payment").notNull(), // pending_payment|cod_new|packing|shipped|delivered|cancelled, changed only in lib/orders.ts
+  paymentMethod: text("payment_method").$type<"online" | "cod">().default("online").notNull(),
   name:       text("name").notNull(),
   phone:      text("phone").notNull(),
   email:      text("email").notNull(),
@@ -123,6 +125,11 @@ export const orders = pgTable("orders", {
   pincode:    text("pincode").notNull(),
   items:      jsonb("items").$type<OrderItem[]>().notNull(), // names and prices as they were on the day
   itemsTotal: integer("items_total").notNull(),             // paise, without delivery
+  paymentId:  text("payment_id").unique(),                  // gateway payment ID or UPI reference; one payment pays one order
+  paidAt:     timestamp("paid_at"),                         // money received: online payment, or the cash at the door
+  refundedAt: timestamp("refunded_at"),                     // a paid order was cancelled and the money sent back
+  courier:    text("courier"),
+  trackingNo: text("tracking_no"),
   createdAt:  timestamp("created_at").defaultNow().notNull(),
   updatedAt:  timestamp("updated_at").defaultNow().notNull(),
 });

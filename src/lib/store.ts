@@ -90,13 +90,19 @@ export function popularProducts(items: Product[]): Product[] {
   return [...filterSort(items.filter((p) => p.featured), noFilters), ...often];
 }
 
+/** Products with every typed word somewhere in them. First the ones whose name has a word starting with it, then the rest of the
+ *  names, then those that only mention it (description, brand, code, category). */
 export function searchProducts(items: Product[], q: string): Product[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return items;
+  const rank = (p: Product) => {
+    const name = p.name.toLowerCase(), parts = name.split(/[^a-z0-9.]+/);
+    return words.every((w) => parts.some((x) => x.startsWith(w))) ? 0 : words.every((w) => name.includes(w)) ? 1 : 2;
+  };
   return items.filter((p) => {
     const hay = [p.name, p.description, p.brand, p.sku, p.category].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
-  });
+  }).sort((a, b) => rank(a) - rank(b));
 }
 
 // ─── Sections ────────────────────────────────────────────────────
@@ -134,12 +140,16 @@ export function pickTileImages(categories: { id: string; name: string }[], items
 export type SavedLine = { id: string; qty: number };
 export type CartLine = { product: Product; qty: number };
 
+/** The most of a product one order can hold */
+export const maxQty = (p: Pick<Product, "stock">) => Math.min(99, p.stock ?? 99);
+export const stockText = (p: Pick<Product, "stock" | "inStock">) => (!p.inStock ? "Out of stock" : p.stock !== null && p.stock <= 5 ? `Only ${p.stock} left` : "In stock");
+
 /** Saved ids -> lines with the CURRENT product (price, stock). Removed / out-of-stock items drop out. */
 export function reconcileCart(saved: SavedLine[], products: Product[]): CartLine[] {
   const byId = new Map(products.map((p) => [p.id, p]));
   return saved.flatMap(({ id, qty }) => {
     const product = byId.get(id);
-    return product?.inStock && qty > 0 ? [{ product, qty: Math.min(Math.floor(qty), 99) }] : [];
+    return product?.inStock && qty > 0 ? [{ product, qty: Math.min(Math.floor(qty), maxQty(product)) }] : [];
   });
 }
 

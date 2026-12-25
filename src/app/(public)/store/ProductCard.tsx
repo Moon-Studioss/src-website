@@ -2,16 +2,17 @@
 
 import { Download, Package, Plus, Minus, Star } from "lucide-react";
 import type { Product } from "@/lib/db/schema";
+import { maxQty, stockText } from "@/lib/store";
 import { formatPrice } from "@/lib/utils/helpers";
 import { useStore } from "./StoreContext";
 import { markHintSeen } from "./FlipHint";
 
-export function Stepper({ qty, onQty, name, onYellow = false }: { qty: number; onQty: (delta: number) => void; name: string; onYellow?: boolean }) {
+export function Stepper({ qty, max, onQty, name, onYellow = false }: { qty: number; max: number; onQty: (delta: number) => void; name: string; onYellow?: boolean }) {
   return (
     <div className={`flex items-center h-9 rounded-full ${onYellow ? "bg-[var(--ink)] text-[var(--hi)]" : "bg-[var(--hi)] text-[var(--ink)]"}`} onClick={(e) => e.stopPropagation()}>
       <button onClick={() => onQty(-1)} aria-label={`Remove one ${name}`} className="press grid place-items-center w-9 h-9"><Minus size={16} /></button>
       <span className="w-5 text-center text-sm font-bold tabular" aria-live="polite">{qty}</span>
-      <button onClick={() => onQty(1)} aria-label={`Add one more ${name}`} className="press grid place-items-center w-9 h-9"><Plus size={16} /></button>
+      <button onClick={() => onQty(1)} disabled={qty >= max} aria-label={qty >= max ? `No more ${name} in stock` : `Add one more ${name}`} className="press grid place-items-center w-9 h-9 disabled:opacity-35"><Plus size={16} /></button>
     </div>
   );
 }
@@ -65,7 +66,7 @@ export function ProductCard({ product }: { product: Product }) {
 
   const action = (onYellow = false) => product.inStock ? (
     qty > 0 ? (
-      <Stepper qty={qty} onQty={onQty} name={product.name} onYellow={onYellow} />
+      <Stepper qty={qty} max={maxQty(product)} onQty={onQty} name={product.name} onYellow={onYellow} />
     ) : (
       <button
         onClick={(e) => { e.stopPropagation(); onQty(1); }}
@@ -130,7 +131,7 @@ export function ProductCard({ product }: { product: Product }) {
           </p>
           <div className="mt-2 flex items-center gap-2">
             <p className="text-xs font-bold" style={{ color: product.inStock ? "var(--go)" : "#B42318" }}>
-              {product.inStock ? "In stock" : "Out of stock"}
+              {stockText(product)}
             </p>
             <InfoButton product={product} className="" />
             <DocButton product={product} />

@@ -19,7 +19,7 @@ const STEPS = [
   { icon: ShoppingCart, title: "Add parts to your cart", sub: "Pick what you need" },
   { icon: MapPin, title: "Fill in delivery details", sub: "No login needed", key: true },
   { icon: ClipboardList, title: "Get your order ID", sub: "Track it any time" },
-  { icon: IndianRupee, title: "Pay online", sub: "Coming soon" },
+  { icon: IndianRupee, title: "Pay on delivery", sub: "Online payment is coming soon" },
 ];
 
 function Row({ id, title, items, href }: { id?: string; title: string; items: Product[]; href?: string }) {

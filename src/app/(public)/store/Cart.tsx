@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingBag, Package, X } from "lucide-react";
 import Link from "next/link";
+import { maxQty } from "@/lib/store";
 import { formatPrice } from "@/lib/utils/helpers";
 import { Checkout } from "./Checkout";
 import { useStore } from "./StoreContext";
@@ -29,7 +30,7 @@ export function Cart() {
     <>
       {/* Phones only (desktop has the cart in the sticky navbar), and not over the project form's own buttons */}
       <AnimatePresence>
-        {count > 0 && scrolled && !cartOpen && pathname !== "/submit" && (
+        {count > 0 && scrolled && !cartOpen && pathname !== "/submit" && pathname !== "/build" && (
           <motion.button
             key="cartbar"
             initial={{ y: 80, opacity: 0 }}
@@ -96,7 +97,7 @@ export function Cart() {
                             <p className="text-sm font-semibold text-[var(--ink)] truncate">{product.name}</p>
                             <p className="text-sm text-[var(--mute)]">{formatPrice(product.price * qty)}</p>
                           </div>
-                          <Stepper qty={qty} onQty={(d) => changeQty(product, d)} name={product.name} />
+                          <Stepper qty={qty} max={maxQty(product)} onQty={(d) => changeQty(product, d)} name={product.name} />
                         </li>
                       );
                     })}

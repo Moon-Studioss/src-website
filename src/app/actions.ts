@@ -4,11 +4,13 @@ import { db } from "@/lib/db";
 import { requests, attachments, orders, products } from "@/lib/db/schema";
 import { newCode, type CodeKind } from "@/lib/code";
 import { or, eq, gte, and, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { UTApi } from "uploadthing/server";
 import { sendEmail, newRequestAlert, requestConfirmation } from "@/lib/email";
 import { cleanDelivery, cleanLines, isUuid, type DeliveryErrors, type OrderItem } from "@/lib/order";
 import { lookupPin } from "@/lib/pincode";
+import { placeCod } from "@/lib/orders";
 import { cleanRequest } from "@/lib/request";
 import { getSettings } from "@/lib/settings";
 import { isStamped, type StampedFile } from "@/lib/upload-sign";
@@ -103,8 +105,9 @@ export type OrderResult =
 
 // Checkout window, step 1: save the delivery details and the cart as an unpaid order, and give it its ID.
 // `orderId` is set when the customer goes back and changes something: the same unpaid order is updated, so its ID stays.
-// Payment is not connected yet. When it is: charge `itemsTotal` + delivery from this row, set the status only after the
-// gateway confirms the payment on the server, and add to products.orderCount there.
+// Stock is only checked here. It goes down when the order is paid, or when the owner confirms cash on delivery (lib/orders.ts).
+// Payment is not connected yet. When it is: charge `itemsTotal` + delivery from this row, and call payOrder only after the
+// gateway confirms the payment on the server.
 export async function saveOrder(input: { orderId?: string; delivery: unknown; lines: unknown }): Promise<OrderResult> {
   const { data: delivery, errors } = cleanDelivery(input?.delivery);
   if (Object.keys(errors).length) return { success: false, error: "Please check the marked fields.", errors };
@@ -121,7 +124,11 @@ export async function saveOrder(input: { orderId?: string; delivery: unknown; li
       const p = found.find((x) => x.id === id);
       return p?.inStock ? [{ id, name: p.name, sku: p.sku, price: p.price, qty }] : [];
     });
-    if (items.length < lines.length) return { success: false, error: "Something in your cart just went out of stock. Refresh the page to see what is left." };
+    const few = found.find((p) => p.stock !== null && (items.find((i) => i.id === p.id)?.qty ?? 0) > p.stock);
+    if (items.length < lines.length || few) {
+      revalidatePath("/", "layout"); // the page gets the new stock, and the cart corrects itself (reconcileCart)
+      return { success: false, error: few ? `Only ${few.stock} left of ${few.name}. We changed your cart. Check it and continue.` : "Something in your cart just went out of stock, so we took it out. Check your cart and continue." };
+    }
     const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
     const row = { ...delivery, items, itemsTotal };
 
@@ -142,5 +149,19 @@ export async function saveOrder(input: { orderId?: string; delivery: unknown; li
   } catch (e) {
     console.error("saveOrder failed:", e);
     return { success: false, error: "We couldn't save your order. Please try again in a minute." };
+  }
+}
+
+// Checkout window, step 2, "Cash on delivery": the saved order becomes a real one, for the owner to confirm.
+export async function placeCodOrder(orderId: string, itemsTotal: number): Promise<{ error?: string }> {
+  if (!isUuid(orderId)) return { error: "Close this window and check out again." };
+  try {
+    if ((await getSettings()).isStoreUnderConstruction) return { error: "Ordering is not available right now. Please try again later." };
+    const done = await placeCod(orderId, itemsTotal);
+    if (done.error) revalidatePath("/", "layout"); // the page gets the new stock
+    return done;
+  } catch (e) {
+    console.error("placeCodOrder failed:", e);
+    return { error: "We couldn't place your order. Please try again in a minute." };
   }
 }

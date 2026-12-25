@@ -4,9 +4,9 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Hammer, MapPin, Menu, MessageCircle, Search, ShoppingCart, X } from "lucide-react";
+import { ChevronDown, Hammer, MapPin, Menu, MessageCircle, Package, Search, ShoppingCart, X } from "lucide-react";
 import { useStore, WHATSAPP_NUMBER } from "@/app/(public)/store/StoreContext";
-import { CATEGORY_ART, inr, whatsappLink } from "@/lib/store";
+import { CATEGORY_ART, inr, searchProducts, whatsappLink } from "@/lib/store";
 
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]";
 
@@ -19,6 +19,7 @@ export default function Navbar() {
   const params = useSearchParams();
   const { section, count, total, bump, setCartOpen } = useStore();
   const q = pathname === "/store" ? (params.get("q") ?? "") : "";
+  const project = pathname === "/build" || pathname === "/submit"; // about a project, not shopping: no search, no cart
   const inStore = pathname.startsWith("/store") && !q;
 
   const [strip, setStrip] = useState(true);
@@ -67,7 +68,7 @@ export default function Navbar() {
 
       {/* 2. Logo, search, track, cart */}
       <div className="border-b border-[var(--rule)]">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 pt-1.5 pb-2.5 md:py-0 md:h-[72px] flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 lg:gap-x-10 gap-y-1.5 md:gap-y-3">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 max-md:min-h-14 pt-1.5 pb-2.5 md:py-0 md:h-[72px] flex flex-wrap md:flex-nowrap items-center justify-between gap-x-4 lg:gap-x-10 gap-y-1.5 md:gap-y-3">
           <Link href="/" className={`shrink-0 select-none rounded ${ring}`}>
             <span className="flex items-baseline gap-1.5 leading-none">
               <span className="font-display text-[26px] md:text-3xl font-extrabold tracking-tight text-[var(--ink)]"><span className="hl">SRC</span></span>
@@ -75,26 +76,20 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Phones: min-w-0 lets the box shrink to the screen, and the button is just the icon.
-              key: the box follows the address, e.g. Back from one search to another */}
-          <Form key={q} action="/store" role="search" className="order-last md:order-none min-w-0 md:min-w-[auto] basis-full md:basis-auto md:flex-1 md:max-w-xl flex items-center h-11 md:h-12 rounded-xl border border-[var(--rule)] bg-white p-1 pl-1 md:pl-3.5 shadow-[0_6px_16px_-12px_rgb(22_35_58/.45)] transition-colors focus-within:border-[var(--ink)] focus-within:ring-4 focus-within:ring-[var(--hi-soft)]">
-            <Search size={19} aria-hidden className="hidden md:block shrink-0 text-[var(--mute)]" />
-            <input name="q" type="search" required defaultValue={q} aria-label="Search the store" placeholder="Search sensors, boards, prints" autoComplete="off" enterKeyHint="search"
-              className="min-w-0 flex-1 h-full bg-transparent px-3 max-[359px]:pr-0 max-[359px]:placeholder:text-sm text-base md:text-[15px] text-[var(--ink)] placeholder:text-[var(--mute)] outline-none" />
-            <button aria-label="Search" className="press grid shrink-0 place-items-center h-full w-11 md:w-auto md:px-4 lg:px-7 rounded-lg bg-[var(--ink)] text-white text-sm font-bold hover:bg-[#223353] outline-none focus-visible:ring-2 focus-visible:ring-[var(--hi)]"><Search size={19} aria-hidden className="md:hidden" /><span className="hidden md:inline">Search</span></button>
-          </Form>
+          {/* key: the box follows the address, e.g. Back from one search to another */}
+          {!project && <SearchBox key={q} q={q} />}
 
           <div className="flex shrink-0 items-center gap-1 md:gap-2 text-sm font-semibold text-[var(--ink)]">
             <Link href="/status" aria-current={pathname.startsWith("/status") ? "page" : undefined} className={`hidden md:inline-flex h-11 items-center gap-2 rounded-xl px-3 hover:bg-[var(--paper-2)] ${ring}`}>
               <MapPin size={20} aria-hidden /> Track
             </Link>
-            <button type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`} className={`press inline-flex h-11 items-center gap-2.5 rounded-xl px-3 max-md:-mr-3 hover:bg-[var(--paper-2)] ${ring}`}>
+            {!project && <button type="button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`} className={`press inline-flex h-11 items-center gap-2.5 rounded-xl px-3 max-md:-mr-3 hover:bg-[var(--paper-2)] ${ring}`}>
               <span className="relative">
                 <ShoppingCart size={22} aria-hidden />
                 {count > 0 && <span key={bump} className="absolute -right-2.5 -top-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--hi)] px-1 text-[11px] font-bold tabular animate-in zoom-in-50 duration-200">{count}</span>}
               </span>
               <span className="tabular">{count > 0 ? inr(total) : "Cart"}</span>
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -123,6 +118,65 @@ export default function Navbar() {
         </div>
       </div>
     </header>
+  );
+}
+
+// Search with a live list: every product that matches what is typed so far. Enter or the button opens the full results page.
+function SearchBox({ q }: { q: string }) {
+  const { products, openProduct } = useStore();
+  const [text, setText] = useState(q);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const typed = text.trim();
+  const show = open && typed !== "";
+  const hits = show ? searchProducts(products, typed) : [];
+
+  useEffect(() => {
+    if (!show) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [show]);
+
+  // Up and Down walk from the box through the list, Escape closes it
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!show) return;
+    if (e.key === "Escape") { e.preventDefault(); setOpen(false); input.current?.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const stops = [input.current, ...(box.current?.querySelectorAll<HTMLElement>("li button") ?? [])];
+    stops[stops.indexOf(document.activeElement as HTMLInputElement) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+  };
+
+  return (
+    <div ref={box} onKeyDown={onKeyDown} onBlur={(e) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setOpen(false); }}
+      className="relative order-last md:order-none min-w-0 md:min-w-[auto] basis-full md:basis-auto md:flex-1 md:max-w-xl">
+      {/* Phones: min-w-0 lets the box shrink to the screen, and the button is just the icon */}
+      <Form action="/store" role="search" onSubmit={() => setOpen(false)} className="flex items-center h-11 md:h-12 rounded-xl border border-[var(--rule)] bg-white p-1 pl-1 md:pl-3.5 shadow-[0_6px_16px_-12px_rgb(22_35_58/.45)] transition-colors focus-within:border-[var(--ink)] focus-within:ring-4 focus-within:ring-[var(--hi-soft)]">
+        <Search size={19} aria-hidden className="hidden md:block shrink-0 text-[var(--mute)]" />
+        <input ref={input} name="q" type="search" required value={text} onChange={(e) => { setText(e.target.value); setOpen(true); }} onClick={() => setOpen(true)} aria-label="Search the store" placeholder="Search sensors, boards, prints" autoComplete="off" enterKeyHint="search"
+          className="min-w-0 flex-1 h-full bg-transparent px-3 max-[359px]:pr-0 max-[359px]:placeholder:text-sm text-base md:text-[15px] text-[var(--ink)] placeholder:text-[var(--mute)] outline-none" />
+        <button aria-label="Search" className="press grid shrink-0 place-items-center h-full w-11 md:w-auto md:px-4 lg:px-7 rounded-lg bg-[var(--ink)] text-white text-sm font-bold hover:bg-[#223353] outline-none focus-visible:ring-2 focus-visible:ring-[var(--hi)]"><Search size={19} aria-hidden className="md:hidden" /><span className="hidden md:inline">Search</span></button>
+      </Form>
+      {show && (
+        <div className="absolute inset-x-0 top-full z-10 mt-2 max-h-[min(26rem,50svh)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--rule)] bg-white p-2 shadow-[0_24px_40px_-20px_rgb(22_35_58/.45)]">
+          <p role="status" className="px-3 py-1.5 text-[13px] font-semibold text-[var(--mute)] break-words">{hits.length ? `${hits.length} item${hits.length === 1 ? "" : "s"}` : `Nothing found for “${typed}”`}</p>
+          <ul>
+            {hits.map((p) => (
+              <li key={p.id}>
+                {/* detail 0 = opened with the keyboard: focus comes back to the box when the product closes */}
+                <button type="button" onClick={(e) => { if (e.detail === 0) input.current?.focus(); setOpen(false); openProduct(p.slug ?? p.id); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] text-[var(--ink)] hover:bg-[var(--hi-soft)] focus-visible:bg-[var(--hi-soft)] ${ring}`}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center">{p.images?.[0] ? <img src={p.images[0]} alt="" loading="lazy" className="max-h-11 max-w-11 object-contain" /> : <Package size={22} aria-hidden className="text-[var(--rule)]" />}</span>
+                  <span className="min-w-0 flex-1 font-semibold leading-snug line-clamp-2">{p.name}</span>
+                  <span className="shrink-0 text-right font-semibold tabular">{inr(p.price)}{!p.inStock && <span className="block text-xs text-[var(--mute)]">Out of stock</span>}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

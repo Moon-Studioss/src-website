@@ -22,15 +22,22 @@ export const STAGES = [
     now: "Delivered. All the best for your review!" },
 ] as const;
 
-// A store order's route. "pending_payment" is the only status set today; the payment gateway and Admin will set the others.
+// A store order's route. Statuses are set in lib/orders.ts.
 export const ORDER_STAGES = [
-  { status: "pending_payment", label: "Waiting for payment", icon: Wallet, explain: "", now: "Your details are saved. Online payment is under build, so nothing has been charged yet." },
-  { status: "paid", label: "Packing", icon: Package, explain: "", now: "Paid. We're packing your parts." },
+  { status: "pending_payment", label: "Payment", icon: Wallet, explain: "", now: "This order is not placed yet, and nothing has been charged. To order now, check out again and choose cash on delivery." },
+  { status: "packing", label: "Packing", icon: Package, explain: "", now: "Paid. We're packing your parts." },
   { status: "shipped", label: "On the way", icon: Truck, explain: "", now: "Your parcel is with the courier." },
   { status: "delivered", label: "Delivered", icon: House, explain: "", now: "Delivered. Happy building!" },
 ] as const;
 
-export function ProjectRoute({ current, stages = STAGES }: { current?: number; stages?: typeof STAGES | typeof ORDER_STAGES }) {
+export const COD_STAGES = [
+  { status: "cod_new", label: "Order placed", icon: Inbox, explain: "", now: "We got your order. We'll call you to confirm it and tell you the delivery cost." },
+  { status: "packing", label: "Packing", icon: Package, explain: "", now: "Confirmed. We're packing your parts." },
+  { status: "shipped", label: "On the way", icon: Truck, explain: "", now: "Your parcel is with the courier. Keep the cash ready." },
+  { status: "delivered", label: "Delivered", icon: House, explain: "", now: "Delivered and paid. Happy building!" },
+] as const;
+
+export function ProjectRoute({ current, stages = STAGES }: { current?: number; stages?: typeof STAGES | typeof ORDER_STAGES | typeof COD_STAGES }) {
   const drawn = stages === STAGES; // the icon animations are drawn for the project icons only
   const tracking = current !== undefined;
   return (

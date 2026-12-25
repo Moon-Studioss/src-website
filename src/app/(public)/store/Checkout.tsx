@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Copy, Hammer, X } from "lucide-react";
-import { saveOrder } from "@/app/actions";
+import { Banknote, Check, CircleCheck, Copy, CreditCard, Hammer, X } from "lucide-react";
+import { placeCodOrder, saveOrder } from "@/app/actions";
 import { cleanDelivery, type Delivery, type DeliveryErrors } from "@/lib/order";
 import { inr } from "@/lib/store";
 import { useStore } from "./StoreContext";
@@ -16,12 +16,14 @@ type FieldProps = { k: keyof Delivery; label: string; hint?: string; wide?: stri
 // Checkout window over the current page: delivery details, then payment. No login, so the order ID is what the customer keeps.
 // A native modal <dialog>: the browser keeps the keyboard focus inside, closes on Escape and blocks the page behind.
 export function Checkout({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { lines, total, details, setDetails, ordersClosed } = useStore();
+  const { lines, total, details, setDetails, emptyCart, ordersClosed } = useStore();
   const box = useRef<HTMLDialogElement>(null);
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [problem, setProblem] = useState("");
   const [order, setOrder] = useState<Placed | null>(null); // kept after closing, so coming back edits the same order
   const [paying, setPaying] = useState(false);
+  const [way, setWay] = useState<"cod" | "online">("cod");
+  const [placed, setPlaced] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, startSaving] = useTransition();
   const latest = useRef(details);
@@ -73,6 +75,17 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
     });
   };
 
+  const placeCod = () => {
+    setProblem("");
+    startSaving(async () => {
+      const { error } = await placeCodOrder(order!.id, order!.itemsTotal).catch(() => ({ error: "No connection. Check your internet and try again." }));
+      if (error) { setProblem(error); return; }
+      setPlaced(true);
+      emptyCart();
+      box.current?.querySelector("[data-scroll]")?.scrollTo({ top: 0 });
+    });
+  };
+
   const copy = async () => {
     try { await navigator.clipboard.writeText(order!.code); setCopied(true); } catch {}
   };
@@ -88,7 +101,12 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
 
   const step2 = paying && order;
   const who = cleanDelivery(details).data;
-  const done = () => { setPaying(false); onClose(); };
+  const done = () => {
+    setPaying(false);
+    setProblem("");
+    if (placed) { setPlaced(false); setOrder(null); } // the next cart is a new order
+    onClose();
+  };
 
   return (
     <dialog
@@ -101,8 +119,8 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
       <div className="flex max-h-[92dvh] md:max-h-[88dvh] flex-col">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--rule)] px-5 md:px-7 py-4">
           <div>
-            <p className="text-[13px] font-semibold text-[var(--mute)]">Step {step2 ? 2 : 1} of 2</p>
-            <h2 id="co-title" className="font-display text-2xl font-extrabold">{step2 ? "Payment" : "Delivery details"}</h2>
+            {!placed && <p className="text-[13px] font-semibold text-[var(--mute)]">Step {step2 ? 2 : 1} of 2</p>}
+            <h2 id="co-title" className="font-display text-2xl font-extrabold">{placed ? "Order placed" : step2 ? "Payment" : "Delivery details"}</h2>
           </div>
           <button type="button" onClick={done} aria-label="Close checkout" className="press -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-[var(--paper-2)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"><X size={20} /></button>
         </div>
@@ -140,24 +158,52 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
               <Link href={`/status/${order.code}`} onClick={done} className="inline-block py-1 text-sm font-semibold underline underline-offset-4">Track this order</Link>
             </div>
 
-            <ul className="mt-5 space-y-1.5 text-[15px]">
-              {lines.map(({ product, qty }) => (
-                <li key={product.id} className="flex justify-between gap-4"><span className="min-w-0">{product.name} <span className="text-[var(--mute)]">× {qty}</span></span><span className="shrink-0 tabular">{inr(product.price * qty)}</span></li>
-              ))}
-              <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span>Not added yet</span></li>
-              <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-2 font-semibold"><span>Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
-            </ul>
+            {placed ? (
+              <div className="mt-5">
+                <p className="flex items-start gap-3 text-[15px] leading-snug"><CircleCheck size={22} className="shrink-0 text-[var(--go)]" aria-hidden /><span>We will call {who.phone} to confirm your order and tell you the delivery cost. You pay in cash when the parcel comes.</span></p>
+                <p className="mt-4 flex items-baseline justify-between border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal)}</span></p>
+                <button type="button" onClick={done} className="press mt-5 h-12 w-full rounded-full bg-[var(--hi)] font-bold hover:bg-[#FFC81F] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">Continue shopping</button>
+              </div>
+            ) : (<>
+              <ul className="mt-5 space-y-1.5 text-[15px]">
+                {lines.map(({ product, qty }) => (
+                  <li key={product.id} className="flex justify-between gap-4"><span className="min-w-0">{product.name} <span className="text-[var(--mute)]">× {qty}</span></span><span className="shrink-0 tabular">{inr(product.price * qty)}</span></li>
+                ))}
+                <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span>Not added yet</span></li>
+                <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-2 font-semibold"><span>Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
+              </ul>
 
-            <div className="mt-5 flex items-start justify-between gap-4 rounded-2xl bg-[var(--paper)] px-4 py-3 text-[15px] leading-snug">
-              <p className="min-w-0 break-words"><span className="font-semibold">{who.name}</span>, {who.phone}<br />{[who.street, who.landmark, who.city, `${who.state} ${who.pincode}`].filter(Boolean).join(", ")}</p>
-              <button type="button" onClick={() => setPaying(false)} className="shrink-0 py-1 text-sm font-semibold underline underline-offset-4">Edit</button>
-            </div>
+              <div className="mt-5 flex items-start justify-between gap-4 rounded-2xl bg-[var(--paper)] px-4 py-3 text-[15px] leading-snug">
+                <p className="min-w-0 break-words"><span className="font-semibold">{who.name}</span>, {who.phone}<br />{[who.street, who.landmark, who.city, `${who.state} ${who.pincode}`].filter(Boolean).join(", ")}</p>
+                <button type="button" onClick={() => { setPaying(false); setProblem(""); }} className="shrink-0 py-1 text-sm font-semibold underline underline-offset-4">Edit</button>
+              </div>
 
-            {/* PAYMENT: the gateway button goes here. See saveOrder in app/actions.ts for what it has to check. */}
-            <div className="mt-5 rounded-2xl bg-[var(--hi-soft)] px-5 py-5 text-center">
-              <p className="inline-flex items-center gap-2 font-display text-xl font-extrabold"><Hammer size={20} aria-hidden /> Under Build</p>
-              <p className="mx-auto mt-1 max-w-[38ch] text-[15px] leading-snug">Online payment is coming soon. Your details are saved, but the order is not placed until it is paid.</p>
-            </div>
+              <fieldset className="mt-5">
+                <legend className="mb-2 text-sm font-semibold">How do you want to pay?</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {([["cod", "Cash on delivery", Banknote], ["online", "Pay online", CreditCard]] as const).map(([id, label, Icon]) => (
+                    <label key={id} className="press flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border-2 border-[var(--rule)] px-3 py-2 text-[15px] font-semibold leading-tight has-checked:border-[var(--ink)] has-checked:bg-[var(--hi-soft)] has-focus-visible:ring-4 has-focus-visible:ring-[var(--ink)]/30">
+                      <input type="radio" name="pay-way" value={id} checked={way === id} onChange={() => { setWay(id); setProblem(""); }} className="sr-only" />
+                      <Icon size={20} className="shrink-0" aria-hidden /> {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              {way === "cod" ? (
+                <div className="mt-4">
+                  <p className="text-[15px] leading-snug text-[var(--mute)]">We call you to confirm the order and the delivery cost. You pay when the parcel comes.</p>
+                  {(problem || ordersClosed) && <p role="alert" className="mt-3 text-sm font-semibold text-[#B42318]">{problem || "Ordering is not available right now. Please try again later."}</p>}
+                  <button type="button" onClick={placeCod} disabled={saving || ordersClosed} className="press mt-4 h-12 w-full rounded-full bg-[var(--hi)] font-bold hover:bg-[#FFC81F] disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">{saving ? "Placing…" : "Place order"}</button>
+                </div>
+              ) : (
+                /* ONLINE PAYMENT: the gateway button goes here. See payOrder in lib/orders.ts for what the server has to check. */
+                <div className="mt-4 rounded-2xl bg-[var(--hi-soft)] px-5 py-5 text-center">
+                  <p className="inline-flex items-center gap-2 font-display text-xl font-extrabold"><Hammer size={20} aria-hidden /> Under Build</p>
+                  <p className="mx-auto mt-1 max-w-[38ch] text-[15px] leading-snug">Online payment is coming soon. To order now, choose cash on delivery.</p>
+                </div>
+              )}
+            </>)}
           </div>
         )}
       </div>

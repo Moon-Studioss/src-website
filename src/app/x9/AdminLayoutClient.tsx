@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { adminLogout } from "./login/actions";
 import { SettingsModal } from "@/components/SettingsModal";
-import { FolderKanban, Hammer, Store, LogOut } from "lucide-react";
+import { ClipboardList, FolderKanban, Hammer, Store, LogOut } from "lucide-react";
 import { PrintIcon } from "@/components/PrintIcon";
 
 const TABS = [
   { href: "/x9", label: "To Build", icon: Hammer }, // student requests
+  { href: "/x9/orders", label: "Orders", icon: ClipboardList },
   { href: "/x9/store", label: "Store", icon: Store },
   { href: "/x9/3d-print", label: "3D Print", icon: PrintIcon },
   { href: "/x9/projects", label: "Project", icon: FolderKanban }, // "Projects we've built" on the home page

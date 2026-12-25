@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Download, MessageCircle, Package, Plus, X } from "lucide-react";
 import type { Product } from "@/lib/db/schema";
-import { inr, percentOff, whatsappLink } from "@/lib/store";
+import { inr, maxQty, percentOff, stockText, whatsappLink } from "@/lib/store";
 import { useStore, WHATSAPP_NUMBER } from "./StoreContext";
 import { Stepper } from "./ProductCard";
 
@@ -136,7 +136,7 @@ function Body({ product }: { product: Product }) {
             </div>
             <p className="text-xs text-[var(--mute)]">incl. GST</p>
             <p className="mt-2 text-sm font-semibold" style={{ color: product.inStock ? "var(--go)" : "#B42318" }}>
-              {product.inStock ? "In stock" : "Out of stock"}
+              {stockText(product)}
             </p>
 
             {highlights.length > 0 && (
@@ -231,7 +231,7 @@ function Body({ product }: { product: Product }) {
           <p className="flex-1 text-sm text-[var(--mute)]">Out of stock right now. Ask on WhatsApp when it is back.</p>
         ) : qty > 0 ? (
           <>
-            <Stepper qty={qty} onQty={(d) => changeQty(product, d)} name={product.name} />
+            <Stepper qty={qty} max={maxQty(product)} onQty={(d) => changeQty(product, d)} name={product.name} />
             <button
               type="button"
               onClick={() => { closeProduct(); setCartOpen(true); }}

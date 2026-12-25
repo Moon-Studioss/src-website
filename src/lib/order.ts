@@ -42,4 +42,15 @@ export function cleanLines(input: unknown): { id: string; qty: number }[] {
   return [...qty].map(([id, q]) => ({ id, qty: q }));
 }
 
-export type OrderItem = { id: string; name: string; sku: string | null; price: number; qty: number }; // price in paise, on the day of the order
+export type OrderItem = {
+  id: string; name: string; sku: string | null; price: number; qty: number; // price in paise, on the day of the order
+  taken?: number; // set when paid (COD: when confirmed): how many came off the stock count, so a cancelled order puts back exactly that
+  short?: number; // set at the same moment: how many we did not have
+};
+
+/** Paying for `qty`: what is left, what came off, and what is missing. An uncounted product (null) stays uncounted. */
+export function takeStock(stock: number | null, qty: number): { left: number | null; taken: number; short: number } {
+  if (stock === null) return { left: null, taken: 0, short: 0 };
+  const taken = Math.min(stock, qty);
+  return { left: stock - taken, taken, short: qty - taken };
+}

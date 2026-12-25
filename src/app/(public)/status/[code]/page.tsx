@@ -4,7 +4,7 @@ import { codeTail } from "@/lib/code";
 import { inr } from "@/lib/store";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
-import { ORDER_STAGES, ProjectRoute, STAGES } from "@/components/ProjectRoute";
+import { COD_STAGES, ORDER_STAGES, ProjectRoute, STAGES } from "@/components/ProjectRoute";
 
 export const metadata = {
   title: "Track — SRC e-solutions",
@@ -41,11 +41,12 @@ function NotFound({ code }: { code: string }) {
 
 async function OrderStatus({ code }: { code: string }) {
   const [order] = await db
-    .select({ status: orders.status, items: orders.items, itemsTotal: orders.itemsTotal, createdAt: orders.createdAt })
+    .select({ status: orders.status, method: orders.paymentMethod, paidAt: orders.paidAt, refundedAt: orders.refundedAt, items: orders.items, itemsTotal: orders.itemsTotal, courier: orders.courier, trackingNo: orders.trackingNo, createdAt: orders.createdAt })
     .from(orders)
     .where(eq(orders.code, code))
     .limit(1);
   if (!order) return <NotFound code={code} />;
+  const stages = order.method === "cod" ? COD_STAGES : ORDER_STAGES;
   const count = order.items.reduce((n, i) => n + i.qty, 0);
 
   return (
@@ -53,14 +54,26 @@ async function OrderStatus({ code }: { code: string }) {
       <p className="mono text-sm font-semibold text-[var(--mute)]">Tracking {code}</p>
       <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight text-[var(--ink)]">Your order of {count} item{count === 1 ? "" : "s"}</h1>
       <p className="mt-2 text-sm text-[var(--mute)]">Started {day(order.createdAt, "numeric")}</p>
+      {order.status === "cancelled" ? (
+        <div className={card}>
+          <h2 className="font-display text-2xl font-extrabold text-[var(--ink)]">Order cancelled</h2>
+          <p className="mt-2 text-[var(--mute)]">This order will not be sent. If you didn&apos;t expect this, message us with your order ID.</p>
+          {order.paidAt && <p className="mt-3 font-semibold text-[var(--ink)]">{order.refundedAt ? `Your money was sent back on ${day(order.refundedAt, "numeric")}.` : "Your refund is not sent yet. We will send it back to you."}</p>}
+        </div>
+      ) : (
       <div className={card}>
-        <ProjectRoute stages={ORDER_STAGES} current={Math.max(0, ORDER_STAGES.findIndex((s) => s.status === order.status))} />
+        <ProjectRoute stages={stages} current={Math.max(0, stages.findIndex((s) => s.status === order.status))} />
+        {(order.status === "shipped" || order.status === "delivered") && (order.courier || order.trackingNo) && (
+          <p className="mt-5 border-t border-[var(--rule)] pt-4 text-[15px] text-[var(--ink)] break-words">{order.courier || "Courier"}{order.trackingNo && <>: <span className="mono font-bold select-all">{order.trackingNo}</span></>}</p>
+        )}
       </div>
+      )}
       <ul className="mt-4 rounded-3xl border border-[var(--rule)] bg-white p-6 space-y-2 text-[15px] text-[var(--ink)]">
         {order.items.map((i) => (
           <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0">{i.name} <span className="text-[var(--mute)]">× {i.qty}</span></span><span className="shrink-0 tabular">{inr(i.price * i.qty)}</span></li>
         ))}
         <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
+        {order.method === "cod" && order.status !== "cancelled" && <li className="text-sm text-[var(--mute)]">Cash on delivery. The delivery cost is extra.</li>}
       </ul>
     </>
   );

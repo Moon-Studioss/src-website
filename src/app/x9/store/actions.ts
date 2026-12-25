@@ -2,7 +2,7 @@
 
 import { db, withRetry } from "@/lib/db";
 import { products, productCategories } from "@/lib/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isDocLink, sectionOf, uniqueSlug, type Section, type Spec } from "@/lib/store";
@@ -82,14 +82,22 @@ type ProductInput = {
   highlights: string[];
   specs: Spec[];
   inStock: boolean;
+  stock: number | null;    // how many are left; null = not counted
   featured: boolean;
   docUrl: string;          // Google Drive link, or ""
 };
+
+const isCount = (n: unknown): n is number | null => n === null || (Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 99_999);
+// A sale can change the count while the owner is typing. Saving over it would bring sold parts back, so the count must
+// still be what the owner saw.
+const stillHas = (id: string, seen: number | null) => and(eq(products.id, id), seen === null ? isNull(products.stock) : eq(products.stock, seen));
+const STOCK_MOVED = "The quantity changed while you were editing, probably a sale. Refresh the page and try again.";
 
 // Everything except slug / timestamps, shaped for the table (money in paise)
 const fields = (data: ProductInput) => {
   const docUrl = data.docUrl.trim();
   if (!isDocLink(docUrl)) throw new Error("Document link must be a Google Drive or Google Docs link (https://drive.google.com/...)");
+  if (!isCount(data.stock)) throw new Error("Quantity must be a whole number, 0 or more");
   return {
   name: data.name,
   description: data.description || null,
@@ -101,7 +109,8 @@ const fields = (data: ProductInput) => {
   images: JSON.stringify(data.images) as any, // existing storage format, decoded by Drizzle on read
   highlights: data.highlights,
   specs: data.specs,
-  inStock: data.inStock,
+  inStock: data.inStock && data.stock !== 0,
+  stock: data.stock,
   featured: data.featured,
   docUrl: docUrl || null,
   };
@@ -117,19 +126,37 @@ export async function addProduct(data: ProductInput, section: Section) {
   refresh();
 }
 
-export async function updateProduct(id: string, data: ProductInput, section: Section) {
+/** `seenStock`: the quantity the form was opened with */
+export async function updateProduct(id: string, data: ProductInput, section: Section, seenStock: number | null): Promise<{ error?: string }> {
   await requireAdmin();
   await ensureCategory(data.category, section);
   // The slug is set once so links keep working after a rename; fill it in only if missing.
   const [current] = await withRetry(() => db.select({ slug: products.slug }).from(products).where(eq(products.id, id)));
   const slug = current?.slug ?? uniqueSlug(data.name, await takenSlugs());
-  await withRetry(() => db.update(products).set({ ...fields(data), slug, updatedAt: new Date() }).where(eq(products.id, id)));
+  const { stock, inStock, ...rest } = fields(data);
+  const recount = stock !== seenStock;
+  const saved = await withRetry(() => db.update(products)
+    .set({ ...rest, slug, updatedAt: new Date(), ...(recount ? { stock, inStock } : { inStock: sql`${inStock}::boolean and coalesce(${products.stock}, 1) > 0` }) })
+    .where(recount ? stillHas(id, seenStock) : eq(products.id, id)).returning({ id: products.id }));
   refresh();
+  return saved.length ? {} : { error: STOCK_MOVED };
+}
+
+/** Quantity typed in the product list. More than 0 puts the product in stock, 0 takes it out, empty stops counting. */
+export async function setProductStock(id: string, stock: number | null, seenStock: number | null): Promise<{ error?: string }> {
+  await requireAdmin();
+  if (!isCount(stock)) return { error: "Quantity must be a whole number, 0 or more" };
+  const saved = await withRetry(() => db.update(products)
+    .set({ stock, updatedAt: new Date(), ...(stock === null ? {} : { inStock: stock > 0 }) })
+    .where(stillHas(id, seenStock)).returning({ id: products.id }));
+  refresh();
+  return saved.length ? {} : { error: STOCK_MOVED };
 }
 
 export async function toggleProductStock(id: string, inStock: boolean) {
   await requireAdmin();
-  await withRetry(() => db.update(products).set({ inStock, updatedAt: new Date() }).where(eq(products.id, id)));
+  await withRetry(() => db.update(products).set({ inStock, updatedAt: new Date() })
+    .where(and(eq(products.id, id), inStock ? or(isNull(products.stock), ne(products.stock, 0)) : undefined)));
   refresh();
 }
 

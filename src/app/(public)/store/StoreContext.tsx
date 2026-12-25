@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Product, ProductCategory } from "@/lib/db/schema";
 import { noDelivery, type Delivery } from "@/lib/order";
-import { reconcileCart, type CartLine, type SavedLine, type Section } from "@/lib/store";
+import { maxQty, reconcileCart, type CartLine, type SavedLine, type Section } from "@/lib/store";
 
 // For questions only (orders go through Checkout.tsx). No fallback: a wrong number would send customers to a stranger. Missing = the links are hidden.
 export const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
@@ -29,6 +29,7 @@ type StoreCtx = {
   setFlippedId: (id: string | null | ((id: string | null) => string | null)) => void;
   details: Delivery;
   setDetails: (d: Delivery) => void;
+  emptyCart: () => void;
   popupSlug: string | null;
   openProduct: (slug: string) => void;
   closeProduct: () => void;
@@ -90,7 +91,7 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
   const changeQty = useCallback((product: Product, delta: number) => {
     setSaved((s) => {
       const cur = s.cart.find((l) => l.id === product.id);
-      const qty = Math.min(99, (cur?.qty ?? 0) + delta);
+      const qty = Math.min(maxQty(product), (cur?.qty ?? 0) + delta);
       const cart = cur
         ? s.cart.map((l) => (l.id === product.id ? { ...l, qty } : l)).filter((l) => l.qty > 0)
         : qty > 0 ? [...s.cart, { id: product.id, qty }] : s.cart;
@@ -100,6 +101,8 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
   }, []);
 
   const setDetails = useCallback((details: Delivery) => setSaved((s) => ({ ...s, details })), []);
+
+  const emptyCart = useCallback(() => setSaved((s) => ({ ...s, cart: [] })), []);
 
   const openProduct = useCallback((slug: string) => {
     const already = new URLSearchParams(window.location.search).has("p");
@@ -112,7 +115,7 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
 
   const value: StoreCtx = {
     products, categories, section: is3d ? "3d" : "parts", tileImages, ordersClosed, lines, count, total, qtyOf, changeQty, cartOpen, setCartOpen, bump,
-    flippedId, setFlippedId, details: saved.details, setDetails, popupSlug, openProduct, closeProduct,
+    flippedId, setFlippedId, details: saved.details, setDetails, emptyCart, popupSlug, openProduct, closeProduct,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

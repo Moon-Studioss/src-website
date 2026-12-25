@@ -1,7 +1,7 @@
 // Self-check for order.ts and code.ts. Run: node src/lib/order.check.ts
 import assert from "node:assert/strict";
 import { codeTail, newCode } from "./code.ts";
-import { cleanDelivery, cleanLines } from "./order.ts";
+import { cleanDelivery, cleanLines, takeStock } from "./order.ts";
 
 const ok = { name: " Priya  R ", phone: "+91 98765-43210", email: "Me@X.com", pincode: "520010", street: "12-3, MG Road", landmark: "", city: "Vijayawada", state: "Andhra Pradesh" };
 const good = cleanDelivery(ok);
@@ -27,4 +27,10 @@ for (const kind of ["PRJ", "ORD"] as const) {
 }
 for (const [typed, tail] of [["SRC-ORD-7K2M9P", "ORD-7K2M9P"], [" src ord 7k2m9p ", "ORD-7K2M9P"], ["ord7k2m9p", "ORD-7K2M9P"], ["PRJ-7K2M9P", "PRJ-7K2M9P"], ["SRC-7K2M", "7K2M"], ["7k2m", "7K2M"], ["SRC-SRCA", "SRCA"], ["SRCA", "SRCA"], ["SRC-ORDA", "ORDA"], ["ORD", "ORD"], ["SRC-", "SRC"], ["", ""]])
   assert.equal(codeTail(typed), tail, typed);
+// Stock: 10 and one bought leaves 9; never below zero; uncounted stays uncounted
+assert.deepEqual(takeStock(10, 1), { left: 9, taken: 1, short: 0 });
+assert.deepEqual(takeStock(1, 1), { left: 0, taken: 1, short: 0 });
+assert.deepEqual(takeStock(1, 3), { left: 0, taken: 1, short: 2 });
+assert.deepEqual(takeStock(0, 2), { left: 0, taken: 0, short: 2 });
+assert.deepEqual(takeStock(null, 2), { left: null, taken: 0, short: 0 });
 console.log("order.check: ok");

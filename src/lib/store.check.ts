@@ -1,10 +1,10 @@
 // Self-check for the store helpers. Run: node src/lib/store.check.ts
 import assert from "node:assert/strict";
 import type { Product } from "./db/schema.ts";
-import { filterSort, isDocLink, noFilters, parseSpecs, percentOff, pickTileImages, popularProducts, priceStops, reconcileCart, searchProducts, sectionOf, slugify, uniqueSlug, whatsappLink } from "./store.ts";
+import { filterSort, isDocLink, noFilters, parseSpecs, percentOff, pickTileImages, popularProducts, priceStops, reconcileCart, searchProducts, sectionOf, slugify, stockText, uniqueSlug, whatsappLink } from "./store.ts";
 
 const P = (o: Partial<Product>): Product => ({
-  id: "x", name: "Item", description: null, price: 10000, category: null, images: [], inStock: true, featured: false,
+  id: "x", name: "Item", description: null, price: 10000, category: null, images: [], inStock: true, stock: null, featured: false,
   slug: null, sku: null, brand: null, mrp: null, highlights: [], specs: [], docUrl: null, orderCount: 0, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01"), ...o,
 });
 
@@ -67,10 +67,17 @@ assert.deepEqual(popularProducts([
 // Search needs every word, across name / brand / sku
 assert.deepEqual(searchProducts([P({ name: "ESP32 Board", brand: "Espressif" }), a], "esp32 espressif").length, 1);
 assert.equal(searchProducts(all, "  ").length, 3);
+// Part of a word is enough, in any case. Name matches come before products that only mention it
+assert.deepEqual(searchProducts([
+  P({ id: "mention", name: "Fan", description: "For Raspberry Pi" }), P({ id: "inside", name: "XRasp Hat" }), P({ id: "name", name: "Case for Raspberry Pi" }), P({ id: "no", name: "Relay" }),
+], "Rasp").map((p) => p.id), ["name", "inside", "mention"]);
 
 // Cart: always current price, drops removed and out-of-stock lines, clamps the quantity
 const lines = reconcileCart([{ id: "a", qty: 2 }, { id: "b", qty: 1 }, { id: "gone", qty: 1 }, { id: "c", qty: 500 }], all);
 assert.deepEqual(lines.map((l) => [l.product.id, l.qty]), [["a", 2], ["c", 99]]);
+
+assert.deepEqual(reconcileCart([{ id: "few", qty: 5 }], [P({ id: "few", stock: 2 })]).map((l) => l.qty), [2]); // not more than we have
+assert.deepEqual([stockText(P({ stock: 2 })), stockText(P({ stock: 6 })), stockText(P({})), stockText(P({ stock: 0, inStock: false }))], ["Only 2 left", "In stock", "In stock", "Out of stock"]);
 
 // Message
 assert.ok(whatsappLink("919876543210", "Hi & bye").endsWith("919876543210?text=Hi%20%26%20bye"));
