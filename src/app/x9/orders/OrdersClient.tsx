@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronDown, Copy, MessageCircle, Phone, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { ChartColumn, ChevronDown, Copy, MessageCircle, Phone, Printer, TriangleAlert } from "lucide-react";
 import type { orders } from "@/lib/db/schema";
 import { toPaise } from "@/lib/order";
 import { inr, whatsappLink } from "@/lib/store";
@@ -28,19 +29,22 @@ const refundDue = (o: Order) => o.status === "cancelled" && !!o.paidAt && !o.ref
 const totalOf = (o: Order) => o.itemsTotal + (o.deliveryCost ?? 0);
 const rule = { borderColor: "var(--rule)" };
 
-export function OrdersClient({ orders, stock }: { orders: Order[]; stock: Stock }) {
-  const [tab, setTab] = useState("all");
-  const [q, setQ] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+export function OrdersClient({ orders, stock, startTab, startFind }: { orders: Order[]; stock: Stock; startTab: string; startFind: string }) {
+  const [tab, setTab] = useState(TABS.includes(startTab) ? startTab : "all");
+  const [q, setQ] = useState(startFind);
+  const [openId, setOpenId] = useState<string | null>(orders.find((o) => o.code === startFind)?.id ?? null);
 
   const find = q.trim().toLowerCase();
   const shown = orders.filter((o) => (tab === "all" || o.status === tab) && (!find || [o.code, o.name, o.phone, o.email, o.paymentId, o.trackingNo].join(" ").toLowerCase().includes(find)));
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">Orders</h1>
-        <p className="text-sm text-[var(--mute)] mt-0.5">Stock goes down when an order is paid, or when you confirm a cash on delivery order.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">Orders</h1>
+          <p className="text-sm text-[var(--mute)] mt-0.5">Stock goes down when an order is paid, or when you confirm a cash on delivery order.</p>
+        </div>
+        <Link href="/x9/orders/sales" className={`${quiet} shrink-0`} style={rule}><ChartColumn size={16} aria-hidden /> Sales</Link>
       </div>
 
       <div className="flex overflow-x-auto gap-2 pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar">
@@ -158,6 +162,7 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
             <a href={`tel:+91${o.phone}`} className={quiet} style={rule}><Phone size={15} aria-hidden /> Call</a>
             <a href={whatsappLink(`91${o.phone}`, `Hi ${o.name}, this is about your order ${o.code}.`)} target="_blank" rel="noopener noreferrer" className={quiet} style={rule}><MessageCircle size={15} aria-hidden /> WhatsApp</a>
             <button onClick={copy} className={quiet} style={rule}><Copy size={15} aria-hidden /> <span aria-live="polite">{copied ? "Copied" : "Copy address"}</span></button>
+            {["packing", "shipped"].includes(o.status) && <Link href={`/x9/orders/slip/${o.id}`} className={quiet} style={rule}><Printer size={15} aria-hidden /> Packing slip</Link>}
           </div>
           {paid && <p className="mt-3 text-[var(--mute)] break-words">{cod ? "Cash received" : "Paid"} {when(o.paidAt!)}{o.paymentId && <> · <span className="font-mono">{o.paymentId}</span></>}</p>}
           {o.refundedAt && <p className="mt-1 text-[var(--mute)]">Refunded {when(o.refundedAt)}</p>}

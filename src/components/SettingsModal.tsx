@@ -240,7 +240,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
                       <div className="p-4 bg-[var(--paper-2)] rounded-xl border">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-[var(--ink)]">💬</span>
-                          <div className="font-semibold text-sm text-[var(--ink)]">WhatsApp Message Template</div>
+                          <div className="font-semibold text-sm text-[var(--ink)]">WhatsApp message: “We can take it”</div>
                         </div>
                         <div className="text-xs text-[var(--mute)] mb-3">
                           Variables you can use: <code className="bg-gray-200 px-1 py-0.5 rounded text-[var(--ink)]">{"{name}"}</code>, <code className="bg-gray-200 px-1 py-0.5 rounded text-[var(--ink)]">{"{ref}"}</code>, <code className="bg-gray-200 px-1 py-0.5 rounded text-[var(--ink)]">{"{title}"}</code>

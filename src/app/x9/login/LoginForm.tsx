@@ -19,7 +19,7 @@ export function LoginForm() {
     const result = await adminLogin(formData);
 
     if (result.success) {
-      router.push("/x9");
+      router.push("/x9/today");
       router.refresh(); // the admin frame was drawn logged out, without the storage numbers
     } else {
       setError(result.error || "Login failed");

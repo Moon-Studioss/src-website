@@ -142,7 +142,9 @@ export type CartLine = { product: Product; qty: number };
 
 /** The most of a product one order can hold */
 export const maxQty = (p: Pick<Product, "stock">) => Math.min(99, p.stock ?? 99);
-export const stockText = (p: Pick<Product, "stock" | "inStock">) => (!p.inStock ? "Out of stock" : p.stock !== null && p.stock <= 5 ? `Only ${p.stock} left` : "In stock");
+/** This many or fewer left counts as low, for customers ("Only 5 left") and in the admin */
+export const LOW_STOCK = 5;
+export const stockText = (p: Pick<Product, "stock" | "inStock">) => (!p.inStock ? "Out of stock" : p.stock !== null && p.stock <= LOW_STOCK ? `Only ${p.stock} left` : "In stock");
 
 /** Saved ids -> lines with the CURRENT product (price, stock). Removed / out-of-stock items drop out. */
 export function reconcileCart(saved: SavedLine[], products: Product[]): CartLine[] {

@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import { updateStatus, updateAdminNotes } from "../actions";
+import { fillMessage, messageFor, MESSAGES, type MessageId } from "@/lib/messages";
+import { whatsappLink } from "@/lib/store";
 import { formatDaysLeft, LEVEL_LABELS, levelOf, needsLabel, BUDGET_LABELS } from "@/lib/utils/helpers";
 
 export function RequestDetailClient({ request, attachments, whatsappTemplate = "Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details." }: { request: any, attachments: any[], whatsappTemplate?: string }) {
@@ -27,13 +29,10 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
     alert("Details copied to clipboard!");
   };
 
-  const firstName = request.studentName.split(" ")[0];
-  const whatsappMessage = whatsappTemplate
-    .replace(/{name}/g, firstName)
-    .replace(/{ref}/g, request.refCode)
-    .replace(/{title}/g, request.title);
-    
-  const whatsappUrl = `https://wa.me/${request.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(whatsappMessage)}`;
+  const phone = (request.whatsapp || request.phone).replace(/\D/g, "");
+  const messageUrl = (id: MessageId) =>
+    whatsappLink(phone.length === 10 ? `91${phone}` : phone, fillMessage(MESSAGES.find((m) => m.id === id)!.text ?? whatsappTemplate, request));
+  const whatsappUrl = messageUrl(messageFor(status));
 
   return (
     <>
@@ -113,6 +112,16 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit text-[var(--go)]">💬 {request.whatsapp}</a>
             {request.email && <a href={`mailto:${request.email}`} className="break-all press rounded-lg bg-[var(--paper-2)] hover:bg-[var(--hi-soft)] px-4 py-1.5 w-fit">✉ {request.email}</a>}
           </div>
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <h3 className="text-sm font-bold text-[var(--ink)]">Send a WhatsApp message</h3>
+        <p className="text-sm text-[var(--mute)]">It opens in WhatsApp with the text filled in. You can change it before you send.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {MESSAGES.map((m) => (
+            <a key={m.id} href={messageUrl(m.id)} target="_blank" rel="noopener noreferrer" className="press inline-flex h-11 items-center rounded-lg border bg-white px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--hi-soft)]" style={{ borderColor: "var(--rule)" }}>{m.label}</a>
+          ))}
         </div>
       </section>
 

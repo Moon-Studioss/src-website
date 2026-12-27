@@ -7,9 +7,10 @@ import {
 } from "./actions";
 import { Package, Tag, Plus, Trash2, CheckCircle2, XCircle, Star, StarOff, X, ChevronDown, Check, Copy } from "lucide-react";
 import type { Product, ProductCategory } from "@/lib/db/schema";
-import { isDocLink, parseLines, parseSpecs, specsToText, type Section } from "@/lib/store";
+import { isDocLink, LOW_STOCK, parseLines, parseSpecs, specsToText, type Section } from "@/lib/store";
 
 type Props = {
+  startStock: "all" | "low";
   section: Section;
   initialProducts: Product[];
   initialCategories: ProductCategory[];
@@ -97,7 +98,7 @@ function CustomSelect({ value, onChange, options, placeholder = "Select...", cla
   );
 }
 
-export function StoreAdminClient({ section, initialProducts, initialCategories }: Props) {
+export function StoreAdminClient({ startStock, section, initialProducts, initialCategories }: Props) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [categories, setCategories] = useState<ProductCategory[]>(initialCategories);
   const [tab, setTab] = useState<"products" | "categories">("products");
@@ -106,7 +107,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
   const [form, setForm] = useState(emptyForm);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState("all");
-  const [filterStock, setFilterStock] = useState("all");
+  const [filterStock, setFilterStock] = useState<string>(startStock);
   const [isPending, startTransition] = useTransition();
   const [saveError, setSaveError] = useState("");
   const [listError, setListError] = useState("");
@@ -125,6 +126,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
     if (filterCat !== "all" && p.category !== filterCat) return false;
     if (filterStock === "in" && !p.inStock) return false;
     if (filterStock === "out" && p.inStock) return false;
+    if (filterStock === "low" && (p.stock === null || p.stock > LOW_STOCK)) return false;
     return true;
   });
 
@@ -299,6 +301,7 @@ export function StoreAdminClient({ section, initialProducts, initialCategories }
               options={[
                 { value: "all", label: "All Stock" },
                 { value: "in", label: "In Stock" },
+                { value: "low", label: `Low stock (${LOW_STOCK} or fewer)` },
                 { value: "out", label: "Out of Stock" }
               ]}
             />

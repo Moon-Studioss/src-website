@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { adminLogout } from "./login/actions";
 import { SettingsModal } from "@/components/SettingsModal";
-import { ClipboardList, FolderKanban, Hammer, Store, LogOut } from "lucide-react";
+import { ClipboardList, FolderKanban, Hammer, Store, LogOut, Sun } from "lucide-react";
 import { PrintIcon } from "@/components/PrintIcon";
 
 const TABS = [
+  { href: "/x9/today", label: "Today", icon: Sun },
   { href: "/x9", label: "To Build", icon: Hammer }, // student requests
   { href: "/x9/orders", label: "Orders", icon: ClipboardList },
   { href: "/x9/store", label: "Store", icon: Store },
@@ -44,8 +45,8 @@ export function AdminLayoutClient({ children, storageWidget }: { children: React
     return <div className="admin-theme">{children}</div>;
   }
 
-  // A single request (/x9/<id>) belongs to the first tab
-  const current = TABS.slice(1).find((t) => pathname.startsWith(t.href))?.href ?? "/x9";
+  // A single request (/x9/<id>) belongs to "To Build"
+  const current = TABS.find((t) => t.href !== "/x9" && pathname.startsWith(t.href))?.href ?? "/x9";
 
   const handleLogout = async () => {
     await adminLogout();
@@ -54,15 +55,15 @@ export function AdminLayoutClient({ children, storageWidget }: { children: React
 
   return (
     <div className="admin-theme min-h-screen bg-[var(--paper-2)]">
-      <header className="bg-white border-b sticky top-0 z-10" style={{ borderColor: "var(--rule)" }}>
+      <header className="print:hidden bg-white border-b sticky top-0 z-10" style={{ borderColor: "var(--rule)" }}>
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between relative">
           <div className="flex items-center z-10">
-            <Link href="/x9" className="font-bold text-[var(--ink)] tracking-tight text-lg">
+            <Link href="/x9/today" className="font-bold text-[var(--ink)] tracking-tight text-lg">
               <span className="bg-[var(--hi)] px-1.5 py-0.5 rounded-md">SRC</span><span className="hidden sm:inline font-normal ml-1"> Dashboard</span>
             </Link>
           </div>
           
-          <nav className="hidden lg:flex items-center gap-6 text-sm absolute left-[44%] -translate-x-1/2">
+          <nav className="hidden lg:flex items-center gap-4 text-sm mx-auto">
             {TABS.map(({ href, label }) => (
               <Link key={href} href={href} aria-current={href === current ? "page" : undefined} className={`font-medium whitespace-nowrap transition-colors pb-0.5 border-b-2 ${href === current ? "border-[var(--hi)] text-[var(--ink)]" : "border-transparent text-[var(--mute)] hover:text-[var(--ink)]"}`}>
                 <span className="inline-flex items-center gap-1.5">{label}<Badge n={waiting[href]} /></span>
@@ -88,8 +89,8 @@ export function AdminLayoutClient({ children, storageWidget }: { children: React
         {children}
       </main>
       {/* Phone and tablet dock, same idea as the landing page's bottom bar. The top bar only has room for the tabs from lg up */}
-      <div className="lg:hidden" style={{ height: "calc(var(--tab-h) + env(safe-area-inset-bottom, 0px))" }} />
-      <nav aria-label="Admin" className="lg:hidden fixed left-0 right-0 bottom-0 z-40 bg-white border-t" style={{ borderColor: "var(--rule)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+      <div className="lg:hidden print:hidden" style={{ height: "calc(var(--tab-h) + env(safe-area-inset-bottom, 0px))" }} />
+      <nav aria-label="Admin" className="lg:hidden print:hidden fixed left-0 right-0 bottom-0 z-40 bg-white border-t" style={{ borderColor: "var(--rule)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         <ul className="flex items-end" style={{ height: "var(--tab-h)" }}>
           {TABS.map(({ href, label, icon: Icon }) => { const active = href === current; return (
             <li key={label} className="flex-1 h-full">
