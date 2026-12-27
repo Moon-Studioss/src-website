@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { isUuid } from "@/lib/order";
-import { cancelOrder, confirmCod, markRefunded, moveOrder, payOrder, type Done } from "@/lib/orders";
+import { isUuid, toPaise } from "@/lib/order";
+import { cancelOrder, confirmCod, markRefunded, moveOrder, payOrder, setDelivery, type Done } from "@/lib/orders";
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
@@ -34,8 +34,16 @@ export async function moveTo(id: string, status: "packing" | "shipped" | "delive
   return run(id, () => moveOrder(id, status));
 }
 
-export async function confirm(id: string): Promise<Done> {
-  return run(id, () => confirmCod(id));
+const NO_COST = "Enter the delivery cost in rupees. Type 0 if it is free.";
+
+export async function confirm(id: string, delivery: string): Promise<Done> {
+  const cost = toPaise(delivery);
+  return run(id, async () => (cost === undefined ? { error: NO_COST } : confirmCod(id, cost)));
+}
+
+export async function saveDelivery(id: string, delivery: string): Promise<Done> {
+  const cost = toPaise(delivery);
+  return run(id, async () => (cost === undefined ? { error: NO_COST } : setDelivery(id, cost)));
 }
 
 export async function refunded(id: string): Promise<Done> {

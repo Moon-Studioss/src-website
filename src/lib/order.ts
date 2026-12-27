@@ -48,6 +48,12 @@ export type OrderItem = {
   short?: number; // set at the same moment: how many we did not have
 };
 
+/** Rupees typed by the owner ("60", "60.50", "₹1,200") as paise. undefined = not a price. */
+export function toPaise(typed: unknown): number | undefined {
+  const t = typeof typed === "string" ? typed.replace(/[₹,\s]/g, "") : "";
+  return /^\d{1,5}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : undefined;
+}
+
 /** Paying for `qty`: what is left, what came off, and what is missing. An uncounted product (null) stays uncounted. */
 export function takeStock(stock: number | null, qty: number): { left: number | null; taken: number; short: number } {
   if (stock === null) return { left: null, taken: 0, short: 0 };

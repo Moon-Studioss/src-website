@@ -125,6 +125,7 @@ export const orders = pgTable("orders", {
   pincode:    text("pincode").notNull(),
   items:      jsonb("items").$type<OrderItem[]>().notNull(), // names and prices as they were on the day
   itemsTotal: integer("items_total").notNull(),             // paise, without delivery
+  deliveryCost: integer("delivery_cost"),                   // paise, agreed on the phone. null = not decided yet, 0 = free
   paymentId:  text("payment_id").unique(),                  // gateway payment ID or UPI reference; one payment pays one order
   paidAt:     timestamp("paid_at"),                         // money received: online payment, or the cash at the door
   refundedAt: timestamp("refunded_at"),                     // a paid order was cancelled and the money sent back

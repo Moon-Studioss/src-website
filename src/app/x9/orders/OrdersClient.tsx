@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import { ChevronDown, Copy, MessageCircle, Phone, TriangleAlert } from "lucide-react";
 import type { orders } from "@/lib/db/schema";
+import { toPaise } from "@/lib/order";
 import { inr, whatsappLink } from "@/lib/store";
-import { cancel, confirm, markPaid, markShipped, moveTo, refunded } from "./actions";
+import { cancel, confirm, markPaid, markShipped, moveTo, refunded, saveDelivery } from "./actions";
 
 type Order = typeof orders.$inferSelect;
 type Stock = Record<string, number | null>; // product id -> left now (null: not counted). Missing: product deleted
@@ -24,6 +25,7 @@ const field = "w-full h-11 px-3 text-sm border rounded-lg bg-white outline-none 
 const main = "press h-11 px-5 rounded-lg bg-[var(--hi)] text-[var(--ink)] text-sm font-bold disabled:opacity-40";
 const quiet = "press h-11 px-4 rounded-lg border text-sm font-semibold text-[var(--ink)] bg-white disabled:opacity-40 inline-flex items-center justify-center gap-2";
 const refundDue = (o: Order) => o.status === "cancelled" && !!o.paidAt && !o.refundedAt;
+const totalOf = (o: Order) => o.itemsTotal + (o.deliveryCost ?? 0);
 const rule = { borderColor: "var(--rule)" };
 
 export function OrdersClient({ orders, stock }: { orders: Order[]; stock: Stock }) {
@@ -75,7 +77,7 @@ export function OrdersClient({ orders, stock }: { orders: Order[]; stock: Stock 
                     <span className="block text-sm text-[var(--mute)] truncate">{o.items.map((i) => `${i.name} × ${i.qty}`).join(", ")}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-bold text-[var(--ink)] tabular-nums">{inr(o.itemsTotal)}</span>
+                    <span className="block font-bold text-[var(--ink)] tabular-nums">{inr(totalOf(o))}</span>
                     <span className="block text-xs text-[var(--mute)] mt-0.5">{when(o.createdAt)}</span>
                     <ChevronDown size={18} aria-hidden className={`ml-auto mt-1 text-[var(--mute)] transition-transform ${open ? "rotate-180" : ""}`} />
                   </span>
@@ -97,6 +99,7 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
   const [asking, setAsking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pay, setPay] = useState("");
+  const [delivery, setDelivery] = useState(o.deliveryCost === null ? "" : String(o.deliveryCost / 100));
   const [courier, setCourier] = useState(o.courier ?? "");
   const [trackingNo, setTrackingNo] = useState(o.trackingNo ?? "");
 
@@ -122,6 +125,12 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
     return { bad: !took && o.status !== "cancelled" && left < i.qty, text: `${left} left in stock` };
   };
 
+  const deliveryField = (
+    <label className="w-32 shrink-0 text-xs font-semibold text-[var(--mute)]">Delivery cost (₹)
+      <input value={delivery} onChange={(e) => setDelivery(e.target.value)} inputMode="decimal" maxLength={9} autoComplete="off" placeholder="0 = free" className={`${field} mt-1 font-normal text-[var(--ink)]`} style={rule} />
+    </label>
+  );
+
   return (
     <div className="border-t px-4 pb-4 pt-4 space-y-5" style={rule}>
       <div className="grid gap-5 md:grid-cols-2">
@@ -136,6 +145,8 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
               </li>
             ); })}
             <li className="flex justify-between border-t pt-2 font-bold text-[var(--ink)]" style={rule}><span>Items total</span><span className="tabular-nums">{inr(o.itemsTotal)}</span></li>
+            <li className="flex justify-between text-[var(--mute)]"><span>Delivery</span><span className="tabular-nums">{o.deliveryCost === null ? "Not added yet" : o.deliveryCost === 0 ? "Free" : inr(o.deliveryCost)}</span></li>
+            {o.deliveryCost !== null && <li className="flex justify-between font-bold text-[var(--ink)]"><span>{!cod ? "Total" : paid ? "Cash received" : "Cash to collect"}</span><span className="tabular-nums">{inr(totalOf(o))}</span></li>}
           </ul>
         </section>
         <section className="text-sm">
@@ -176,12 +187,21 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
             </form>
           )}
           {o.status === "cod_new" && (
-            <div className="w-full sm:w-auto sm:mr-1">
-              <p className="mb-2 text-sm text-[var(--mute)]">Call the customer first: confirm the order and tell them the delivery cost.</p>
-              <button disabled={busy} onClick={() => run(() => confirm(o.id))} className={main}>{busy ? "Saving…" : "Confirm order"}</button>
-            </div>
+            <form className="w-full sm:w-auto sm:mr-1" onSubmit={(e) => { e.preventDefault(); run(() => confirm(o.id, delivery)); }}>
+              <p className="mb-2 text-sm text-[var(--mute)]">Call the customer first: confirm the order and agree on the delivery cost.</p>
+              <div className="flex items-end gap-2">
+                {deliveryField}
+                <button disabled={busy || !delivery.trim()} className={main}>{busy ? "Saving…" : "Confirm order"}</button>
+              </div>
+            </form>
           )}
           {refundDue(o) && <button disabled={busy} onClick={() => run(() => refunded(o.id))} className={main}>{busy ? "Saving…" : `I sent back ${inr(o.itemsTotal)}`}</button>}
+          {o.status === "packing" && (
+            <form className="flex items-end gap-2 w-full" onSubmit={(e) => { e.preventDefault(); run(() => saveDelivery(o.id, delivery)); }}>
+              {deliveryField}
+              <button disabled={busy || !delivery.trim() || toPaise(delivery) === o.deliveryCost} className={quiet} style={rule}>{busy ? "Saving…" : "Save delivery cost"}</button>
+            </form>
+          )}
           {o.status === "packing" && (
             <form className="flex flex-wrap items-end gap-2 w-full sm:w-auto" onSubmit={(e) => { e.preventDefault(); run(() => markShipped(o.id, courier, trackingNo)); }}>
               <label className="flex-1 min-w-[140px] text-xs font-semibold text-[var(--mute)]">Courier
@@ -193,7 +213,7 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
               <button disabled={busy} className={main}>{busy ? "Saving…" : "Mark as sent"}</button>
             </form>
           )}
-          {o.status === "shipped" && <button disabled={busy} onClick={() => run(() => moveTo(o.id, "delivered"))} className={main}>{busy ? "Saving…" : cod ? "Delivered, cash received" : "Mark as delivered"}</button>}
+          {o.status === "shipped" && <button disabled={busy} onClick={() => run(() => moveTo(o.id, "delivered"))} className={main}>{busy ? "Saving…" : cod ? `Delivered, ${inr(totalOf(o))} received` : "Mark as delivered"}</button>}
           {o.status === "shipped" && <button disabled={busy} onClick={() => run(() => moveTo(o.id, "packing"))} className={quiet} style={rule}>Back to packing</button>}
           {o.status === "delivered" && <button disabled={busy} onClick={() => run(() => moveTo(o.id, "shipped"))} className={quiet} style={rule}>Not delivered yet</button>}
           {["pending_payment", "cod_new", "packing", "shipped"].includes(o.status) && <button disabled={busy} onClick={() => setAsking(true)} className="press h-11 px-3 text-sm font-semibold text-[#B42318] disabled:opacity-40">Cancel order</button>}

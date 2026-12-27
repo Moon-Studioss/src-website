@@ -41,7 +41,7 @@ function NotFound({ code }: { code: string }) {
 
 async function OrderStatus({ code }: { code: string }) {
   const [order] = await db
-    .select({ status: orders.status, method: orders.paymentMethod, paidAt: orders.paidAt, refundedAt: orders.refundedAt, items: orders.items, itemsTotal: orders.itemsTotal, courier: orders.courier, trackingNo: orders.trackingNo, createdAt: orders.createdAt })
+    .select({ status: orders.status, method: orders.paymentMethod, paidAt: orders.paidAt, refundedAt: orders.refundedAt, items: orders.items, itemsTotal: orders.itemsTotal, deliveryCost: orders.deliveryCost, courier: orders.courier, trackingNo: orders.trackingNo, createdAt: orders.createdAt })
     .from(orders)
     .where(eq(orders.code, code))
     .limit(1);
@@ -73,7 +73,12 @@ async function OrderStatus({ code }: { code: string }) {
           <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0">{i.name} <span className="text-[var(--mute)]">× {i.qty}</span></span><span className="shrink-0 tabular">{inr(i.price * i.qty)}</span></li>
         ))}
         <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
-        {order.method === "cod" && order.status !== "cancelled" && <li className="text-sm text-[var(--mute)]">Cash on delivery. The delivery cost is extra.</li>}
+        {order.status !== "cancelled" && (order.deliveryCost === null ? (
+          <li className="text-sm text-[var(--mute)]">{order.method === "cod" && "Cash on delivery. "}The delivery cost is extra.</li>
+        ) : (<>
+          <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span className="tabular">{order.deliveryCost === 0 ? "Free" : inr(order.deliveryCost)}</span></li>
+          <li className="flex items-baseline justify-between gap-4 font-semibold"><span>{order.method !== "cod" ? "Total" : order.paidAt ? "Paid in cash" : "Cash to pay"}</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal + order.deliveryCost)}</span></li>
+        </>))}
       </ul>
     </>
   );

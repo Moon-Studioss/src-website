@@ -86,12 +86,23 @@ export async function placeCod(id: string, itemsTotal: number): Promise<Done> {
   });
 }
 
-/** Cash on delivery, 2: the owner confirms it. The parts leave the shelf now, before the cash comes, so stock goes down here. */
-export async function confirmCod(id: string): Promise<Done> {
+/** Cash on delivery, 2: the owner confirms it on the phone, with the delivery cost they agreed on.
+ *  The parts leave the shelf now, before the cash comes, so stock goes down here. */
+export async function confirmCod(id: string, deliveryCost: number): Promise<Done> {
   return db.transaction(async (tx) => {
     const order = await locked(tx, id);
     if (order?.status !== "cod_new") return { error: GONE };
-    await tx.update(orders).set({ status: "packing", items: await take(tx, order), updatedAt: new Date() }).where(eq(orders.id, id));
+    await tx.update(orders).set({ status: "packing", deliveryCost, items: await take(tx, order), updatedAt: new Date() }).where(eq(orders.id, id));
+    return {};
+  });
+}
+
+/** The delivery cost of an order that is not sent yet: a paid online order, or a correction. */
+export async function setDelivery(id: string, deliveryCost: number): Promise<Done> {
+  return db.transaction(async (tx) => {
+    const order = await locked(tx, id);
+    if (order?.status !== "packing") return { error: GONE };
+    await tx.update(orders).set({ deliveryCost, updatedAt: new Date() }).where(eq(orders.id, id));
     return {};
   });
 }
@@ -125,6 +136,8 @@ export async function moveOrder(id: string, to: string, parcel?: { courier: stri
   return db.transaction(async (tx) => {
     const order = await locked(tx, id);
     if (!order || !MOVES[order.status]?.includes(to)) return { error: GONE };
+    // The courier has to know how much cash to collect
+    if (to === "shipped" && order.status === "packing" && order.paymentMethod === "cod" && order.deliveryCost === null) return { error: "Save the delivery cost first, so you know how much cash to collect." };
     // Cash on delivery is paid at the door, so "delivered" is also "cash received"
     const cash = order.paymentMethod === "cod" && (to === "delivered" ? 1 : order.status === "delivered" ? -1 : 0);
     if (cash) await countSale(tx, order, cash);
