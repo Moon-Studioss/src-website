@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requests, attachments as attachmentsTable } from "@/lib/db/schema";
-import { and, eq, lt, inArray, notInArray } from "drizzle-orm";
+import { and, eq, lt, inArray } from "drizzle-orm";
 import { UTApi } from "uploadthing/server";
 
 const utapi = new UTApi();
@@ -23,7 +23,8 @@ export async function GET(request: Request) {
   const rejectedThreshold = new Date();
   rejectedThreshold.setMinutes(rejectedThreshold.getMinutes() - timerMinutes);
 
-  // 2. Find active projects that are overdue beyond the configured limit
+  // 2. Find requests nobody accepted that are overdue beyond the configured limit.
+  //    An accepted or in-progress project is real work, often late, and is never deleted by itself.
   const overdueThreshold = new Date();
   overdueThreshold.setHours(0, 0, 0, 0);
   overdueThreshold.setDate(overdueThreshold.getDate() - overdueDays);
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
     .where(
       and(
         lt(requests.deadline, overdueThreshold.toISOString()), // deadline is stored as YYYY-MM-DD text or date
-        notInArray(requests.status, ["completed", "rejected"]) // don't touch completed projects, or rejected (handled above)
+        inArray(requests.status, ["new", "reviewing"])
       )
     );
 

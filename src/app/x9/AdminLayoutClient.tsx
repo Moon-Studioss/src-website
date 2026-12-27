@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { adminLogout } from "./login/actions";
@@ -15,9 +16,29 @@ const TABS = [
   { href: "/x9/projects", label: "Project", icon: FolderKanban }, // "Projects we've built" on the home page
 ];
 
+// Work waiting on a tab. Asked again on every page change, after every saved change (new `children`) and when he comes back to the window.
+function useWaiting(pathname: string, children: React.ReactNode) {
+  const [waiting, setWaiting] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (pathname === "/x9/login") return;
+    let old = false;
+    const ask = () => fetch("/x9/waiting").then((r) => (r.ok ? r.json() : null)).then((w) => { if (w && !old) setWaiting(w); }).catch(() => {}); // no count is fine
+    ask();
+    window.addEventListener("focus", ask);
+    return () => { old = true; window.removeEventListener("focus", ask); };
+  }, [pathname, children]);
+  return waiting;
+}
+
+function Badge({ n, className = "" }: { n?: number; className?: string }) {
+  if (!n) return null;
+  return <span className={`grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#B42318] px-1 text-[11px] font-bold leading-none text-white tabular-nums ${className}`}>{n > 99 ? "99+" : n}<span className="sr-only"> waiting</span></span>;
+}
+
 export function AdminLayoutClient({ children, storageWidget }: { children: React.ReactNode, storageWidget?: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const waiting = useWaiting(pathname, children);
 
   if (pathname === "/x9/login") {
     return <div className="admin-theme">{children}</div>;
@@ -44,7 +65,7 @@ export function AdminLayoutClient({ children, storageWidget }: { children: React
           <nav className="hidden lg:flex items-center gap-6 text-sm absolute left-[44%] -translate-x-1/2">
             {TABS.map(({ href, label }) => (
               <Link key={href} href={href} aria-current={href === current ? "page" : undefined} className={`font-medium whitespace-nowrap transition-colors pb-0.5 border-b-2 ${href === current ? "border-[var(--hi)] text-[var(--ink)]" : "border-transparent text-[var(--mute)] hover:text-[var(--ink)]"}`}>
-                {label}
+                <span className="inline-flex items-center gap-1.5">{label}<Badge n={waiting[href]} /></span>
               </Link>
             ))}
           </nav>
@@ -73,7 +94,7 @@ export function AdminLayoutClient({ children, storageWidget }: { children: React
           {TABS.map(({ href, label, icon: Icon }) => { const active = href === current; return (
             <li key={label} className="flex-1 h-full">
               <Link href={href} aria-current={active ? "page" : undefined} className="press flex flex-col items-center justify-end gap-1 pb-2 h-full w-full text-[11px] font-medium" style={{ color: active ? "var(--ink)" : "var(--mute)" }}>
-                <span className="grid place-items-center" style={{ width: 34, height: 34 }}><Icon size={20} strokeWidth={active ? 2.4 : 2} /></span>
+                <span className="relative grid place-items-center" style={{ width: 34, height: 34 }}><Icon size={20} strokeWidth={active ? 2.4 : 2} /><Badge n={waiting[href]} className="absolute -right-1 -top-0.5" /></span>
                 <span className={active ? "hl font-semibold" : ""}>{label}</span>
               </Link>
             </li>

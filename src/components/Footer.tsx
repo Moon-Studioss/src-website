@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { MapPin, MessageCircle } from "lucide-react";
+import { INFO_PAGES } from "@/lib/info-pages";
 import { whatsappLink } from "@/lib/store";
 
 const COLUMNS = [
   { title: "Shop", links: [["/store", "Components"], ["/store?s=3d", "Printables"], ["/#new", "New arrivals"], ["/#order", "How to order"], ["/status", "Track order"]] },
   { title: "Projects", links: [["/build", "Build a project"], ["/projects", "Our work"], ["/status", "Track project"]] },
+  { title: "Help", links: INFO_PAGES.map((p) => [`/info/${p.slug}`, p.title]) },
 ];
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
 
@@ -12,8 +14,8 @@ export default function Footer() {
   return (
     <footer className="bg-[var(--ink)] text-white">
       <div className="max-w-7xl mx-auto px-4 md:px-6 pt-12 pb-8">
-        <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1.4fr] gap-x-6 gap-y-10">
-          <div className="col-span-2 md:col-span-1">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.7fr_1fr_1fr_1fr_1.4fr] gap-x-6 gap-y-10">
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <p className="flex items-baseline gap-1.5 select-none">
               <span className="font-display text-2xl font-extrabold">SRC</span>
               <span className="text-lg text-white/70">e-solutions</span>
@@ -28,7 +30,7 @@ export default function Footer() {
               </ul>
             </nav>
           ))}
-          <div className="col-span-2 md:col-span-1">
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <p className="font-semibold">Talk to us</p>
             <ul className="mt-3 space-y-2.5 text-[15px] text-white/70">
               {WHATSAPP && (

@@ -184,10 +184,10 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
                         <div>
                           <h3 className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
                             <Clock size={16} className="text-red-500" />
-                            Auto-Delete (Overdue)
+                            Auto-Delete (Not accepted)
                           </h3>
                           <p className="text-sm text-gray-500 mt-1">
-                            Days overdue before a project is deleted.
+                            Days past the deadline before a request you did not accept is deleted. Accepted projects are never deleted.
                           </p>
                         </div>
                         <select
