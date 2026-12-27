@@ -8,9 +8,10 @@ import { CATEGORY_ART, filterSort, noFilters, popularProducts, sectionOf } from 
 import { useStore } from "./StoreContext";
 import { HeroSlider } from "./HeroSlider";
 import { ProductCard } from "./ProductCard";
-import { WireNotes } from "./WireNotes";
+import { ShopFacts } from "./ShopFacts";
 
 const wrap = "max-w-7xl mx-auto px-4 md:px-6";
+const bannerWrap = "w-full max-w-7xl lg:max-w-[1600px] mx-auto px-4 md:px-6";
 const h2 = "font-display text-2xl md:text-4xl font-extrabold text-[var(--ink)]";
 
 // The order route, same visual language as the landing page's project tracker.
@@ -168,29 +169,30 @@ export function HomeShop() {
 
   return (
     <>
-      <section className="grid-texture-faint">
-        <div className={`${wrap} pt-3 md:pt-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[2fr_1fr] lg:grid-rows-2`}>
+      {/* Computers: banners and facts fill the first screen, wider than the sections below (.first-screen in globals.css) */}
+      <section className="first-screen grid-texture-faint">
+        <div className={`${bannerWrap} pt-3 md:pt-6 lg:flex-1 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[2fr_1fr] lg:grid-rows-2`}>
           <HeroSlider />
           {/* Side banners: each is one link. Phones: two small tiles side by side, text on top, picture below */}
-          <Link href="/store?s=3d" className="press group relative flex min-h-[180px] md:min-h-[172px] items-start md:items-center overflow-hidden rounded-3xl bg-[var(--hi)] p-4 md:p-6 text-[var(--ink)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]">
-            <span className="relative z-10 md:max-w-[56%]">
-              <span className="block font-display text-lg min-[360px]:text-xl md:text-[28px] font-extrabold leading-tight">3D-printed parts</span>
-              <span className="mt-1 hidden md:block text-[15px] leading-snug">Cases, mounts and chassis</span>
+          <Link href="/store?s=3d" className="press group relative flex min-h-[180px] md:min-h-[172px] lg:min-h-0 items-start md:items-center overflow-hidden rounded-3xl bg-[var(--hi)] p-4 md:p-6 lg:py-3 text-[var(--ink)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]">
+            <span className="relative z-10 md:max-w-[56%] min-[100rem]:max-w-[48%]">
+              <span className="block font-display text-lg min-[360px]:text-xl md:text-[28px] lg:text-[clamp(25px,4.2svh,28px)] xl:text-[clamp(25px,4.2svh,34px)] font-extrabold leading-tight">3D-printed parts</span>
+              <span className="mt-1 hidden md:block text-[15px] xl:text-[17px] leading-snug">Cases, mounts and chassis</span>
               <span className="mt-1 md:mt-3 inline-block text-[13px] min-[360px]:text-sm md:text-base font-bold underline underline-offset-4">Shop printables</span>
             </span>
             <img src="/categories/3d-print.webp" alt="" className="absolute right-2 bottom-2 h-[76px] md:bottom-auto md:right-[3%] md:top-1/2 md:h-[86%] md:max-w-[44%] md:-translate-y-1/2 object-contain transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />
           </Link>
-          <Link href="/build" className="press group relative flex min-h-[180px] md:min-h-[172px] items-start md:items-center overflow-hidden rounded-3xl border border-[var(--rule)] bg-white p-4 md:p-6 text-[var(--ink)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]">
+          <Link href="/build" className="press group relative flex min-h-[180px] md:min-h-[172px] lg:min-h-0 items-start md:items-center overflow-hidden rounded-3xl border border-[var(--rule)] bg-white p-4 md:p-6 lg:py-3 text-[var(--ink)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]">
             <span className="relative z-10 md:max-w-[58%]">
-              <span className="block font-display text-lg min-[360px]:text-xl md:text-[28px] font-extrabold leading-tight">Need it built?</span>
-              <span className="mt-1 hidden md:block text-[15px] leading-snug text-[var(--mute)]">We make the whole project for you</span>
+              <span className="block font-display text-lg min-[360px]:text-xl md:text-[28px] lg:text-[clamp(25px,4.2svh,28px)] xl:text-[clamp(25px,4.2svh,34px)] font-extrabold leading-tight">Need it built?</span>
+              <span className="mt-1 hidden md:block text-[15px] xl:text-[17px] leading-snug text-balance text-[var(--mute)]">We make the whole project for you</span>
               <span className="mt-1 md:mt-3 inline-block text-[13px] min-[360px]:text-sm md:text-base font-bold underline decoration-[var(--hi)] decoration-[3px] underline-offset-4">Build a project</span>
             </span>
             <img src="/categories/displays.webp" alt="" className="absolute -right-3 bottom-3 w-[74%] md:bottom-auto md:-right-[6%] md:top-1/2 md:w-[48%] md:-translate-y-1/2 -rotate-6 drop-shadow-[0_10px_8px_rgb(22_35_58/.22)] transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />
           </Link>
         </div>
 
-        <WireNotes />
+        <ShopFacts />
       </section>
 
       {counted.length > 1 && (

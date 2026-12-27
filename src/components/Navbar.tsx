@@ -43,7 +43,7 @@ export default function Navbar() {
     <header className={`relative z-50 bg-white md:sticky transition-[top] duration-300 motion-reduce:transition-none ${strip ? "md:-top-9" : "md:top-0"} ${pathname === "/submit" ? "max-md:hidden" : ""}`}>
       {/* 1. Notice strip */}
       <div inert={!strip} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
-        className={`overflow-hidden bg-[var(--ink)] text-white text-[13px] transition-[height] duration-300 motion-reduce:transition-none ${strip ? "h-8 md:h-9" : "h-0"}`}>
+        className={`notice overflow-hidden bg-[var(--ink)] text-white text-[13px] transition-[height] duration-300 motion-reduce:transition-none ${strip ? "h-8 md:h-9" : "h-0"}`}>
         <div className="relative max-w-7xl mx-auto px-4 md:px-6 h-8 md:h-9 flex items-center justify-center md:justify-between gap-6 whitespace-nowrap">
           {WHATSAPP_NUMBER ? (
             <a href={whatsappLink(WHATSAPP_NUMBER, "Hi! I have a question.")} target="_blank" rel="noopener noreferrer" className="hidden md:inline-flex items-center gap-2 font-medium text-white/85 hover:text-white">
