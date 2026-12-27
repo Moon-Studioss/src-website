@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Settings, SlidersHorizontal } from "lucide-react";
 import { loadSettings, saveAllSettings } from "../app/x9/settings-actions";
-import { X, Save, ShieldAlert, CheckCircle2, Lock, Clock, Eye, EyeOff, ShoppingBag } from "lucide-react";
+import { X, Save, ShieldAlert, CheckCircle2, Lock, Clock, Eye, EyeOff, ShoppingBag, Truck } from "lucide-react";
 
 export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'menu-item' | 'tab', onClick?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -12,6 +12,7 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
   const [autoDeleteTimer, setAutoDeleteTimer] = useState(2880);
   const [overdueDeleteTimer, setOverdueDeleteTimer] = useState(15);
   const [whatsappTemplate, setWhatsappTemplate] = useState("Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details.");
+  const [delivery, setDelivery] = useState<{ how: "phone" | "fixed" | "free"; fee: string; freeFrom: string }>({ how: "phone", fee: "", freeFrom: "" });
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -28,6 +29,8 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
         setAutoDeleteTimer(s.autoDeleteTimer ?? 2880);
         setOverdueDeleteTimer(s.overdueDeleteTimer ?? 15);
         setWhatsappTemplate(s.whatsappTemplate ?? "Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details.");
+        const rupees = (paise: number | null) => (paise === null ? "" : String(paise / 100));
+        setDelivery({ how: s.deliveryFee === null ? "phone" : s.freeDeliveryFrom === null ? "fixed" : "free", fee: rupees(s.deliveryFee), freeFrom: rupees(s.freeDeliveryFrom) });
         setLoading(false);
       }).catch(() => window.location.assign("/x9/login")); // the login has run out
     }
@@ -47,7 +50,8 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
         isStoreUnderConstruction,
         autoDeleteTimer,
         overdueDeleteTimer,
-        whatsappTemplate
+        whatsappTemplate,
+        delivery,
       });
       if (problem) { setMessage(problem); return; }
       
@@ -152,6 +156,36 @@ export function SettingsModal({ mode = 'icon', onClick }: { mode?: 'icon' | 'men
                           />
                           <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--hi)]"></div>
                         </label>
+                      </div>
+
+                      {/* Delivery price */}
+                      <div className="p-4 bg-[var(--paper-2)] rounded-xl border">
+                        <h3 className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                          <Truck size={16} className="text-[var(--ink)]" />
+                          Delivery price
+                        </h3>
+                        <div className="mt-2 space-y-1">
+                          {([
+                            ["phone", "Tell the customer on the phone", ""],
+                            ["fixed", "Fixed price", "Shown in the store and added to every order."],
+                            ["free", "Free above an amount", "Smaller orders pay the delivery price. Customers see this only at checkout."],
+                          ] as const).map(([id, label, sub]) => (
+                            <label key={id} className="flex items-start gap-2.5 py-1.5 cursor-pointer text-sm">
+                              <input type="radio" name="delivery-how" checked={delivery.how === id} onChange={() => setDelivery({ ...delivery, how: id })} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ink)]" />
+                              <span><span className="font-medium text-[var(--ink)]">{label}</span>{sub && <span className="block text-gray-500">{sub}</span>}</span>
+                            </label>
+                          ))}
+                        </div>
+                        {delivery.how !== "phone" && (
+                          <div className="mt-2 grid grid-cols-2 gap-3">
+                            {([["fee", "Delivery price (₹)", "60"], ...(delivery.how === "free" ? [["freeFrom", "Free from (₹)", "999"]] : [])] as ["fee" | "freeFrom", string, string][]).map(([k, label, eg]) => (
+                              <label key={k} className="text-sm font-medium text-gray-700">{label}
+                                <input value={delivery[k]} onChange={(e) => setDelivery({ ...delivery, [k]: e.target.value })} inputMode="decimal" maxLength={9} autoComplete="off" placeholder={`e.g. ${eg}`}
+                                  className="mt-1 w-full p-2 border rounded-md outline-none focus:border-[var(--ink)] text-sm font-normal bg-white" />
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {/* Auto Delete Timer Dropdown */}

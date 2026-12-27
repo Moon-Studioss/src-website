@@ -22,7 +22,9 @@ export function Cart() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  const { lines, count, total, bump, cartOpen, setCartOpen, changeQty, ordersClosed } = useStore();
+  const { lines, count, total, bump, cartOpen, setCartOpen, changeQty, ordersClosed, delivery } = useStore();
+  // A fixed price is shown here. "Free above" is shown at checkout only, as the owner asked.
+  const fixed = delivery.freeDeliveryFrom === null ? delivery.deliveryFee : null;
 
   const [checkout, setCheckout] = useState(false);
 
@@ -103,15 +105,21 @@ export function Cart() {
                     })}
                   </ul>
                   <div className="border-t border-[var(--rule)] px-5 pt-4 space-y-3 overflow-y-auto" style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
+                    {fixed !== null && (
+                      <div className="space-y-1 text-sm text-[var(--mute)]">
+                        <p className="flex justify-between"><span>Items total</span><span>{formatPrice(total)}</span></p>
+                        <p className="flex justify-between"><span>Delivery</span><span>{fixed === 0 ? "Free" : formatPrice(fixed)}</span></p>
+                      </div>
+                    )}
                     <div className="flex justify-between items-baseline">
-                      <span className="text-[var(--mute)]">Items total</span>
-                      <span className="font-display text-2xl font-extrabold text-[var(--ink)]">{formatPrice(total)}</span>
+                      <span className="text-[var(--mute)]">{fixed === null ? "Items total" : "Total"}</span>
+                      <span className="font-display text-2xl font-extrabold text-[var(--ink)]">{formatPrice(total + (fixed ?? 0))}</span>
                     </div>
                     <button onClick={() => { setCartOpen(false); setCheckout(true); }} disabled={ordersClosed} className="press w-full h-13 rounded-full bg-[var(--hi)] text-[var(--ink)] font-bold text-base hover:bg-[#FFC81F] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30 disabled:opacity-45 disabled:cursor-not-allowed">
                       Checkout
                     </button>
                     <p className={`text-center ${ordersClosed ? "text-sm font-bold text-red-600" : "text-xs text-[var(--mute)]"}`}>
-                      {ordersClosed ? "Ordering is not available right now. Please try again later." : "No login needed. Delivery is not included yet."}
+                      {ordersClosed ? "Ordering is not available right now. Please try again later." : fixed !== null ? "No login needed." : delivery.deliveryFee !== null ? "No login needed. Delivery is added at checkout." : "No login needed. Delivery is not included yet."}
                     </p>
                   </div>
                 </>

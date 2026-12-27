@@ -66,6 +66,8 @@ export const settings = pgTable("settings", {
   isStoreUnderConstruction: boolean("is_store_under_construction").default(false).notNull(),
   autoDeleteTimer: integer("auto_delete_timer").default(2880).notNull(), // default 2 days in minutes
   overdueDeleteTimer: integer("overdue_delete_timer").default(15).notNull(), // default 15 days
+  deliveryFee: integer("delivery_fee"),                     // paise. null = told on the phone (see deliveryFor in lib/order.ts)
+  freeDeliveryFrom: integer("free_delivery_from"),          // paise. Items total from which delivery is free. null = never
   whatsappTemplate: text("whatsapp_template").default("Hi {name}, this is regarding your project request {ref} ({title}). I can take this up. Let's discuss the details.").notNull(),
 });
 
@@ -125,7 +127,7 @@ export const orders = pgTable("orders", {
   pincode:    text("pincode").notNull(),
   items:      jsonb("items").$type<OrderItem[]>().notNull(), // names and prices as they were on the day
   itemsTotal: integer("items_total").notNull(),             // paise, without delivery
-  deliveryCost: integer("delivery_cost"),                   // paise, agreed on the phone. null = not decided yet, 0 = free
+  deliveryCost: integer("delivery_cost"),                   // paise, from the settings or agreed on the phone. null = not decided yet, 0 = free
   paymentId:  text("payment_id").unique(),                  // gateway payment ID or UPI reference; one payment pays one order
   paidAt:     timestamp("paid_at"),                         // money received: online payment, or the cash at the door
   refundedAt: timestamp("refunded_at"),                     // a paid order was cancelled and the money sent back

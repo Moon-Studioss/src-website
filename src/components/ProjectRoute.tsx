@@ -31,7 +31,7 @@ export const ORDER_STAGES = [
 ] as const;
 
 export const COD_STAGES = [
-  { status: "cod_new", label: "Order placed", icon: Inbox, explain: "", now: "We got your order. We'll call you to confirm it and tell you the delivery cost." },
+  { status: "cod_new", label: "Order placed", icon: Inbox, explain: "", now: "We got your order. We'll call you to confirm it." },
   { status: "packing", label: "Packing", icon: Package, explain: "", now: "Confirmed. We're packing your parts." },
   { status: "shipped", label: "On the way", icon: Truck, explain: "", now: "Your parcel is with the courier. Keep the cash ready." },
   { status: "delivered", label: "Delivered", icon: House, explain: "", now: "Delivered and paid. Happy building!" },

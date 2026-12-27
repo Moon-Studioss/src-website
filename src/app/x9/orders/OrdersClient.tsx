@@ -188,14 +188,14 @@ function Details({ o, stock }: { o: Order; stock: Stock }) {
           )}
           {o.status === "cod_new" && (
             <form className="w-full sm:w-auto sm:mr-1" onSubmit={(e) => { e.preventDefault(); run(() => confirm(o.id, delivery)); }}>
-              <p className="mb-2 text-sm text-[var(--mute)]">Call the customer first: confirm the order and agree on the delivery cost.</p>
+              <p className="mb-2 text-sm text-[var(--mute)]">{o.deliveryCost === null ? "Call the customer first: confirm the order and agree on the delivery cost." : "Call the customer first to confirm the order. They already saw this delivery cost at checkout."}</p>
               <div className="flex items-end gap-2">
                 {deliveryField}
                 <button disabled={busy || !delivery.trim()} className={main}>{busy ? "Saving…" : "Confirm order"}</button>
               </div>
             </form>
           )}
-          {refundDue(o) && <button disabled={busy} onClick={() => run(() => refunded(o.id))} className={main}>{busy ? "Saving…" : `I sent back ${inr(o.itemsTotal)}`}</button>}
+          {refundDue(o) && <button disabled={busy} onClick={() => run(() => refunded(o.id))} className={main}>{busy ? "Saving…" : `I sent back ${inr(totalOf(o))}`}</button>}
           {o.status === "packing" && (
             <form className="flex items-end gap-2 w-full" onSubmit={(e) => { e.preventDefault(); run(() => saveDelivery(o.id, delivery)); }}>
               {deliveryField}

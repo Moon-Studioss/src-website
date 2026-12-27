@@ -4,19 +4,19 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Banknote, Check, CircleCheck, Copy, CreditCard, Hammer, X } from "lucide-react";
 import { placeCodOrder, saveOrder } from "@/app/actions";
-import { cleanDelivery, type Delivery, type DeliveryErrors } from "@/lib/order";
+import { cleanDelivery, deliveryFor, type Delivery, type DeliveryErrors } from "@/lib/order";
 import { inr } from "@/lib/store";
 import { useStore } from "./StoreContext";
 
 const input = "w-full h-11 rounded-xl border bg-white px-3 text-base md:text-[15px] text-[var(--ink)] outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)]";
 
-type Placed = { id: string; code: string; itemsTotal: number };
+type Placed = { id: string; code: string; itemsTotal: number; deliveryCost: number | null };
 type FieldProps = { k: keyof Delivery; label: string; hint?: string; wide?: string } & React.InputHTMLAttributes<HTMLInputElement>;
 
 // Checkout window over the current page: delivery details, then payment. No login, so the order ID is what the customer keeps.
 // A native modal <dialog>: the browser keeps the keyboard focus inside, closes on Escape and blocks the page behind.
 export function Checkout({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { lines, total, details, setDetails, emptyCart, ordersClosed } = useStore();
+  const { lines, total, details, setDetails, emptyCart, ordersClosed, delivery } = useStore();
   const box = useRef<HTMLDialogElement>(null);
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [problem, setProblem] = useState("");
@@ -99,6 +99,14 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
     </div>
   );
 
+  const { deliveryFee, freeDeliveryFrom } = delivery;
+  const cost = deliveryFor(delivery, total);
+  // The offer, shown only in this window
+  const offer = deliveryFee && freeDeliveryFrom !== null && !placed && (
+    <p className="rounded-xl bg-[var(--hi-soft)] px-3.5 py-2.5 text-sm font-medium leading-snug">
+      {cost === 0 ? `Free delivery: your order is ${inr(freeDeliveryFrom)} or more.` : `Add ${inr(freeDeliveryFrom - total)} more to get free delivery. It is free on orders of ${inr(freeDeliveryFrom)} or more.`}
+    </p>
+  );
   const step2 = paying && order;
   const who = cleanDelivery(details).data;
   const done = () => {
@@ -139,9 +147,10 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
             </div>
             <div className="border-t border-[var(--rule)] px-5 md:px-7 pt-4" style={{ paddingBottom: "max(18px, env(safe-area-inset-bottom))" }}>
               {(problem || ordersClosed) && <p role="alert" className="mb-3 text-sm font-semibold text-[#B42318]">{problem || "Ordering is not available right now. Please try again later."}</p>}
+              {offer && <div className="mb-3">{offer}</div>}
               <div className="flex items-center justify-between gap-4">
-                <p className="leading-tight"><span className="block text-[13px] text-[var(--mute)]">Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(total)}</span></p>
-                <button disabled={saving || ordersClosed || lines.length === 0} className="press h-12 rounded-full bg-[var(--hi)] px-6 md:px-8 font-bold hover:bg-[#FFC81F] disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">{saving ? "Saving…" : <>Continue<span className="max-[374px]:hidden"> to payment</span></>}</button>
+                <p className="leading-tight"><span className="block text-[13px] text-[var(--mute)]">{cost === null ? "Items total" : cost === 0 ? "Free delivery" : `Incl. ${inr(cost)} delivery`}</span><span className="font-display text-2xl font-extrabold tabular">{inr(total + (cost ?? 0))}</span></p>
+                <button disabled={saving || ordersClosed || lines.length === 0} className="press h-12 rounded-full bg-[var(--hi)] px-6 md:px-8 font-bold hover:bg-[#FFC81F] disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">{saving ? "Saving…" : <>Continue<span className="max-[430px]:hidden"> to payment</span></>}</button>
               </div>
             </div>
           </form>
@@ -160,8 +169,8 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
 
             {placed ? (
               <div className="mt-5">
-                <p className="flex items-start gap-3 text-[15px] leading-snug"><CircleCheck size={22} className="shrink-0 text-[var(--go)]" aria-hidden /><span>We will call {who.phone} to confirm your order and tell you the delivery cost. You pay in cash when the parcel comes.</span></p>
-                <p className="mt-4 flex items-baseline justify-between border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal)}</span></p>
+                <p className="flex items-start gap-3 text-[15px] leading-snug"><CircleCheck size={22} className="shrink-0 text-[var(--go)]" aria-hidden /><span>We will call {who.phone} to confirm your order{order.deliveryCost === null && " and tell you the delivery cost"}. You pay in cash when the parcel comes.</span></p>
+                <p className="mt-4 flex items-baseline justify-between border-t border-[var(--rule)] pt-3 font-semibold"><span>{order.deliveryCost === null ? "Items total" : "Cash to pay"}</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal + (order.deliveryCost ?? 0))}</span></p>
                 <button type="button" onClick={done} className="press mt-5 h-12 w-full rounded-full bg-[var(--hi)] font-bold hover:bg-[#FFC81F] outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">Continue shopping</button>
               </div>
             ) : (<>
@@ -169,9 +178,10 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
                 {lines.map(({ product, qty }) => (
                   <li key={product.id} className="flex justify-between gap-4"><span className="min-w-0">{product.name} <span className="text-[var(--mute)]">× {qty}</span></span><span className="shrink-0 tabular">{inr(product.price * qty)}</span></li>
                 ))}
-                <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span>Not added yet</span></li>
-                <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-2 font-semibold"><span>Items total</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
+                <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span className="tabular">{order.deliveryCost === null ? "Not added yet" : order.deliveryCost === 0 ? "Free" : inr(order.deliveryCost)}</span></li>
+                <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-2 font-semibold"><span>{order.deliveryCost === null ? "Items total" : "Total"}</span><span className="font-display text-2xl font-extrabold tabular">{inr(order.itemsTotal + (order.deliveryCost ?? 0))}</span></li>
               </ul>
+              {offer && <div className="mt-3">{offer}</div>}
 
               <div className="mt-5 flex items-start justify-between gap-4 rounded-2xl bg-[var(--paper)] px-4 py-3 text-[15px] leading-snug">
                 <p className="min-w-0 break-words"><span className="font-semibold">{who.name}</span>, {who.phone}<br />{[who.street, who.landmark, who.city, `${who.state} ${who.pincode}`].filter(Boolean).join(", ")}</p>
@@ -192,7 +202,7 @@ export function Checkout({ open, onClose }: { open: boolean; onClose: () => void
 
               {way === "cod" ? (
                 <div className="mt-4">
-                  <p className="text-[15px] leading-snug text-[var(--mute)]">We call you to confirm the order and the delivery cost. You pay when the parcel comes.</p>
+                  <p className="text-[15px] leading-snug text-[var(--mute)]">We call you to confirm the order{order.deliveryCost === null && " and the delivery cost"}. You pay when the parcel comes.</p>
                   {(problem || ordersClosed) && <p role="alert" className="mt-3 text-sm font-semibold text-[#B42318]">{problem || "Ordering is not available right now. Please try again later."}</p>}
                   <button type="button" onClick={placeCod} disabled={saving || ordersClosed} className="press mt-4 h-12 w-full rounded-full bg-[var(--hi)] font-bold hover:bg-[#FFC81F] disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/30">{saving ? "Placing…" : "Place order"}</button>
                 </div>

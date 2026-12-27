@@ -26,7 +26,7 @@ export const INFO_PAGES: InfoPage[] = [
     slug: "shipping", title: "Shipping", policy: true,
     intro: "How your parts get to you, and what it costs.",
     sections: [
-      { h: "Delivery cost", text: ["The delivery cost is not part of the items total at checkout. We call you to confirm the order and tell you the cost before anything is sent. If it is too much for you, you can cancel on that call and pay nothing."] },
+      { h: "Delivery cost", text: ["When we have a set delivery price, the checkout shows it and adds it to your total. When it says “Not added yet”, we tell you the cost on the phone. In both cases we call you to confirm before anything is sent, and you can cancel on that call and pay nothing."] },
       { h: "When it is sent", text: ["We pack your order after you confirm it on the phone. For how long delivery takes to your PIN code, ask us on the same call."] },
       { h: "Tracking", text: ["The Track page shows when your parcel is with the courier. The courier name and tracking number appear there once we have added them."] },
       { h: "Your address", text: ["The courier uses the address and phone number you typed at checkout. If something is wrong, message us before the parcel is sent."] },
@@ -66,7 +66,7 @@ export const INFO_PAGES: InfoPage[] = [
     intro: "The rules for using this website, ordering parts and asking us to build a project.",
     sections: [
       { h: "Orders", text: ["An order is confirmed when we tell you so on the phone. We may cancel an order if a part is out of stock, the price on the site was clearly wrong, or we can't reach you."] },
-      { h: "Prices and payment", text: ["Prices are in Indian rupees. The checkout shows which ways to pay are open. The delivery cost is extra, and we tell you before we send anything."] },
+      { h: "Prices and payment", text: ["Prices are in Indian rupees. The checkout shows which ways to pay are open. The delivery cost is added to the price of the items, and you know it before we send anything."] },
       { h: "Using the parts", text: ["Check the voltage, pins and ratings of a part before you connect it. School students should work with an adult when they use batteries, mains power or tools."] },
       { h: "Projects", text: ["Sending the form is a request, not an order. We choose which projects we can take. What you get, the price and the deadline are agreed with you before we start. You can send one request every 4 months with the same phone number or email."] },
       { h: "Photos and descriptions", text: ["We try to keep photos and details correct, but a part can look slightly different from its photo. If you are not sure that a part fits your project, ask us first."] },

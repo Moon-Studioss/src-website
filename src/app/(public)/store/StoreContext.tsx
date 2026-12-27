@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Product, ProductCategory } from "@/lib/db/schema";
-import { noDelivery, type Delivery } from "@/lib/order";
+import { noDelivery, type Delivery, type DeliveryRule } from "@/lib/order";
 import { maxQty, reconcileCart, type CartLine, type SavedLine, type Section } from "@/lib/store";
 
 // For questions only (orders go through Checkout.tsx). No fallback: a wrong number would send customers to a stranger. Missing = the links are hidden.
@@ -16,6 +16,7 @@ type StoreCtx = {
   categories: ProductCategory[];
   section: Section; // the part of the store this page is in: ?s=3d, or the section of the open category
   ordersClosed: boolean; // admin "Can't take orders now" switch
+  delivery: DeliveryRule; // what delivery costs, from the admin settings
   tileImages: Record<string, string>; // category id -> random photo of one of its own products
   lines: CartLine[];
   count: number;
@@ -55,7 +56,7 @@ function setParam(slug: string | null, how: "pushState" | "replaceState") {
   window.history[how](null, "", window.location.pathname + (qs ? `?${qs}` : ""));
 }
 
-export function StoreProvider({ products, categories, tileImages, ordersClosed, children }: { ordersClosed: boolean; products: Product[]; categories: ProductCategory[]; tileImages: Record<string, string>; children: React.ReactNode }) {
+export function StoreProvider({ products, categories, tileImages, ordersClosed, delivery, children }: { ordersClosed: boolean; delivery: DeliveryRule; products: Product[]; categories: ProductCategory[]; tileImages: Record<string, string>; children: React.ReactNode }) {
   const [saved, setSaved] = useState<Persisted>({ cart: [], details: noDelivery, ready: false });
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState(0);
@@ -114,7 +115,7 @@ export function StoreProvider({ products, categories, tileImages, ordersClosed, 
   }, []);
 
   const value: StoreCtx = {
-    products, categories, section: is3d ? "3d" : "parts", tileImages, ordersClosed, lines, count, total, qtyOf, changeQty, cartOpen, setCartOpen, bump,
+    products, categories, section: is3d ? "3d" : "parts", tileImages, ordersClosed, delivery, lines, count, total, qtyOf, changeQty, cartOpen, setCartOpen, bump,
     flippedId, setFlippedId, details: saved.details, setDetails, emptyCart, popupSlug, openProduct, closeProduct,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

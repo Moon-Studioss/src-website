@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Download, MessageCircle, Package, Plus, X } from "lucide-react";
+import { Download, MessageCircle, Package, Plus, X, Truck } from "lucide-react";
 import type { Product } from "@/lib/db/schema";
 import { inr, maxQty, percentOff, stockText, whatsappLink } from "@/lib/store";
 import { useStore, WHATSAPP_NUMBER } from "./StoreContext";
@@ -76,7 +76,7 @@ function Dialog({ product }: { product: Product }) {
 }
 
 function Body({ product }: { product: Product }) {
-  const { products, qtyOf, changeQty, setCartOpen, closeProduct, openProduct } = useStore();
+  const { products, qtyOf, changeQty, setCartOpen, closeProduct, openProduct, delivery } = useStore();
   const images = (product.images as string[] | null) ?? [];
   const specs = product.specs ?? [];
   const highlights = product.highlights ?? [];
@@ -135,6 +135,10 @@ function Body({ product }: { product: Product }) {
               )}
             </div>
             <p className="text-xs text-[var(--mute)]">incl. GST</p>
+            {/* A fixed price only. "Free above" is shown at checkout only. */}
+            {delivery.deliveryFee !== null && delivery.freeDeliveryFrom === null && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-[var(--ink)]"><Truck size={16} aria-hidden /> {delivery.deliveryFee === 0 ? "Free delivery" : `${inr(delivery.deliveryFee)} delivery for each order`}</p>
+            )}
             <p className="mt-2 text-sm font-semibold" style={{ color: product.inStock ? "var(--go)" : "#B42318" }}>
               {stockText(product)}
             </p>

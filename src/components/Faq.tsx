@@ -1,4 +1,6 @@
 import { Plus } from "lucide-react";
+import type { DeliveryRule } from "@/lib/order";
+import { inr } from "@/lib/store";
 
 // Only what the site really does: names of form options, the budget list, "2–3 working days" (submitted/page.tsx) and the
 // 4-month rule (app/actions.ts). Change one there, change it here too.
@@ -16,10 +18,12 @@ export const PROJECT_FAQ = [
 ];
 
 // How buying from the store works. Same rule: only what the cart (store/Cart.tsx) and the order steps really do.
-export const STORE_FAQ = [
+export const storeFaq = ({ deliveryFee, freeDeliveryFrom }: DeliveryRule) => [
   { q: "How do I place an order?", a: "Add parts to your cart and press Checkout. Fill in your name, phone, email and address, and you get an order ID. You don't need an account." },
   { q: "How do I pay?", a: "In cash when the parcel comes. Choose Cash on delivery at checkout, and we call you to confirm the order. Online payment is being built right now." },
-  { q: "How much is delivery?", a: "It is not included in the items total. We tell you the cost when we call to confirm your order, before anything is sent." },
+  { q: "How much is delivery?", a: deliveryFee === null ? "It is not included in the items total. We tell you the cost when we call to confirm your order, before anything is sent."
+    : freeDeliveryFrom !== null ? "You see the delivery cost at checkout, before you place the order."
+    : deliveryFee === 0 ? "Delivery is free." : `${inr(deliveryFee)} for each order, however many parts you buy. It is added to your total in the cart.` },
   { q: "What is the order ID for?", a: "Enter it on the Track page to see where your order is. There is no login, so copy it or take a screenshot." },
   { q: "I can't find a part. Can you get it?", a: "Ask us on WhatsApp with the part name or a photo. We tell you if we can arrange it." },
   { q: "Can you build the whole project for me?", a: "Yes, if we can take it up. Open Build a project, pick an idea or tell us yours, and send the form with your deadline and budget." },

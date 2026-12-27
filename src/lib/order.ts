@@ -48,6 +48,13 @@ export type OrderItem = {
   short?: number; // set at the same moment: how many we did not have
 };
 
+/** How delivery is charged (Admin > Settings), in paise. No fee: told on the phone. Only a fee: fixed. Both: free from that items total. */
+export type DeliveryRule = { deliveryFee: number | null; freeDeliveryFrom: number | null };
+
+/** The delivery cost of a cart. null = not known yet, the owner tells it on the phone. */
+export const deliveryFor = ({ deliveryFee, freeDeliveryFrom }: DeliveryRule, itemsTotal: number) =>
+  deliveryFee !== null && freeDeliveryFrom !== null && itemsTotal >= freeDeliveryFrom ? 0 : deliveryFee;
+
 /** Rupees typed by the owner ("60", "60.50", "₹1,200") as paise. undefined = not a price. */
 export function toPaise(typed: unknown): number | undefined {
   const t = typeof typed === "string" ? typed.replace(/[₹,\s]/g, "") : "";

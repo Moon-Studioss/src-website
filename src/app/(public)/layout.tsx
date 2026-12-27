@@ -34,7 +34,7 @@ export default async function PublicLayout({
 
   return (
     // Tile photos are picked here, on the server, once per page load: a refresh re-rolls them, with no hydration mismatch
-    <StoreProvider ordersClosed={settings.isStoreUnderConstruction} products={allProducts} categories={allCategories} tileImages={pickTileImages(allCategories, allProducts)}>
+    <StoreProvider ordersClosed={settings.isStoreUnderConstruction} delivery={{ deliveryFee: settings.deliveryFee, freeDeliveryFrom: settings.freeDeliveryFrom }} products={allProducts} categories={allCategories} tileImages={pickTileImages(allCategories, allProducts)}>
       <Navbar />
       {children}
       <Cart />

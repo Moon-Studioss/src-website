@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { UTApi } from "uploadthing/server";
 import { sendEmail, newRequestAlert, requestConfirmation } from "@/lib/email";
-import { cleanDelivery, cleanLines, isUuid, type DeliveryErrors, type OrderItem } from "@/lib/order";
+import { cleanDelivery, cleanLines, deliveryFor, isUuid, type DeliveryErrors, type OrderItem } from "@/lib/order";
 import { lookupPin } from "@/lib/pincode";
 import { placeCod } from "@/lib/orders";
 import { cleanRequest } from "@/lib/request";
@@ -100,13 +100,13 @@ export async function discardUpload(file: StampedFile): Promise<void> {
 }
 
 export type OrderResult =
-  | { success: true; id: string; code: string; itemsTotal: number }
+  | { success: true; id: string; code: string; itemsTotal: number; deliveryCost: number | null }
   | { success: false; error: string; errors?: DeliveryErrors };
 
 // Checkout window, step 1: save the delivery details and the cart as an unpaid order, and give it its ID.
 // `orderId` is set when the customer goes back and changes something: the same unpaid order is updated, so its ID stays.
 // Stock is only checked here. It goes down when the order is paid, or when the owner confirms cash on delivery (lib/orders.ts).
-// Payment is not connected yet. When it is: charge `itemsTotal` + delivery from this row, and call payOrder only after the
+// Payment is not connected yet. When it is: charge `itemsTotal` + `deliveryCost` from this row, and call payOrder only after the
 // gateway confirms the payment on the server.
 export async function saveOrder(input: { orderId?: string; delivery: unknown; lines: unknown }): Promise<OrderResult> {
   const { data: delivery, errors } = cleanDelivery(input?.delivery);
@@ -116,7 +116,8 @@ export async function saveOrder(input: { orderId?: string; delivery: unknown; li
   // The form warns about this too, but a fast click can beat its lookup. Service down (null) lets the order through.
   if ((await lookupPin(delivery.pincode)).valid === false) return { success: false, error: "Please check the marked fields.", errors: { pincode: "This PIN code doesn't exist. Please check it." } };
   try {
-    if ((await getSettings()).isStoreUnderConstruction) return { success: false, error: "Ordering is not available right now. Please try again later." };
+    const shop = await getSettings();
+    if (shop.isStoreUnderConstruction) return { success: false, error: "Ordering is not available right now. Please try again later." };
 
     // Names and prices come from the database, never from the browser
     const found = await db.select().from(products).where(inArray(products.id, lines.map((l) => l.id)));
@@ -130,13 +131,14 @@ export async function saveOrder(input: { orderId?: string; delivery: unknown; li
       return { success: false, error: few ? `Only ${few.stock} left of ${few.name}. We changed your cart. Check it and continue.` : "Something in your cart just went out of stock, so we took it out. Check your cart and continue." };
     }
     const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-    const row = { ...delivery, items, itemsTotal };
+    const deliveryCost = deliveryFor(shop, itemsTotal);
+    const row = { ...delivery, items, itemsTotal, deliveryCost };
 
     if (isUuid(input.orderId)) {
       const [same] = await db.update(orders).set({ ...row, updatedAt: new Date() })
         .where(and(eq(orders.id, input.orderId), eq(orders.status, "pending_payment")))
         .returning({ id: orders.id, code: orders.code });
-      if (same) return { success: true, ...same, itemsTotal };
+      if (same) return { success: true, ...same, itemsTotal, deliveryCost };
     }
 
     // ponytail: per phone number, so a script with made-up numbers gets past it. Add a captcha if junk orders show up.
@@ -145,7 +147,7 @@ export async function saveOrder(input: { orderId?: string; delivery: unknown; li
 
     const made = await withNewCode("ORD", (code) =>
       db.insert(orders).values({ ...row, code }).onConflictDoNothing({ target: orders.code }).returning({ id: orders.id, code: orders.code }));
-    return { success: true, ...made, itemsTotal };
+    return { success: true, ...made, itemsTotal, deliveryCost };
   } catch (e) {
     console.error("saveOrder failed:", e);
     return { success: false, error: "We couldn't save your order. Please try again in a minute." };

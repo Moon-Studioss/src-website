@@ -74,7 +74,7 @@ async function OrderStatus({ code }: { code: string }) {
         ))}
         <li className="flex items-baseline justify-between gap-4 border-t border-[var(--rule)] pt-3 font-semibold"><span>Items total</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal)}</span></li>
         {order.status !== "cancelled" && (order.deliveryCost === null ? (
-          <li className="text-sm text-[var(--mute)]">{order.method === "cod" && "Cash on delivery. "}The delivery cost is extra.</li>
+          <li className="text-sm text-[var(--mute)]">{order.method === "cod" ? "Cash on delivery. We tell you the delivery cost when we call." : "The delivery cost is extra."}</li>
         ) : (<>
           <li className="flex justify-between gap-4 text-[var(--mute)]"><span>Delivery</span><span className="tabular">{order.deliveryCost === 0 ? "Free" : inr(order.deliveryCost)}</span></li>
           <li className="flex items-baseline justify-between gap-4 font-semibold"><span>{order.method !== "cod" ? "Total" : order.paidAt ? "Paid in cash" : "Cash to pay"}</span><span className="font-display text-xl font-extrabold tabular">{inr(order.itemsTotal + order.deliveryCost)}</span></li>
