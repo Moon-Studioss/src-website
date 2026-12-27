@@ -43,6 +43,8 @@ export const requests = pgTable("requests", {
   status:       text("status").default("new").notNull(),      // new|reviewing|accepted|rejected|in_progress|completed
   starred:      boolean("starred").default(false).notNull(),
   adminNotes:   text("admin_notes"),
+  priceQuoted:  integer("price_quoted"),                      // paise, agreed with the student. null = not agreed yet
+  amountPaid:   integer("amount_paid").default(0).notNull(),  // paise, advance and later payments together
   rejectedAt:   timestamp("rejected_at"),                     // set when rejected; used for 3-month auto-delete
 });
 

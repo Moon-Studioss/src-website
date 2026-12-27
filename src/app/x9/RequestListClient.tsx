@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatDaysLeft, getUrgency, LEVEL_LABELS, levelOf, STATUS_LABELS, BUDGET_LABELS, type Side } from "@/lib/utils/helpers";
+import { formatDaysLeft, formatPrice, getUrgency, LEVEL_LABELS, levelOf, STATUS_LABELS, BUDGET_LABELS, type Side } from "@/lib/utils/helpers";
 import { Trash2 } from "lucide-react";
 import { toggleStar, deleteRequest, deleteAllRejectedRequests, deleteAllCompletedRequests } from "./actions";
 
@@ -76,7 +76,7 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
     } else if (confirmBulkDelete === 'completed') {
       setIsDeletingAllCompleted(true);
       await deleteAllCompletedRequests();
-      setRequests(prev => prev.filter(r => r.status !== "completed"));
+      setRequests(prev => prev.filter(r => r.status !== "completed" || (r.priceQuoted ?? 0) > r.amountPaid) /* money still to collect: kept */);
       setIsDeletingAllCompleted(false);
     }
     setConfirmBulkDelete(null);
@@ -252,6 +252,9 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
                       <span className="text-[var(--mute)]">
                         {BUDGET_LABELS[req.budgetBand] || req.budgetBand}
                       </span>
+                      {req.priceQuoted !== null && (req.priceQuoted > req.amountPaid
+                        ? <span className="text-[var(--ink)]">{formatPrice(req.priceQuoted - req.amountPaid)} to collect</span>
+                        : <span className="text-[var(--go)]">Fully paid</span>)}
                     </div>
                   </Link>
                 </div>
@@ -338,6 +341,7 @@ export function RequestListClient({ initialRequests, autoDeleteTimer }: { initia
             <h3 className="text-lg font-bold text-[var(--ink)] mb-2">Delete All {confirmBulkDelete === 'rejected' ? 'Rejected' : 'Completed'}?</h3>
             <p className="text-sm text-[var(--mute)] mb-6">
               Are you sure you want to permanently delete <strong>ALL</strong> {confirmBulkDelete} projects? This action cannot be undone and will permanently delete all of their attached files.
+              {confirmBulkDelete === "completed" && " Projects with money still to collect are kept."}
             </p>
             <div className="flex gap-3 justify-end">
               <button 

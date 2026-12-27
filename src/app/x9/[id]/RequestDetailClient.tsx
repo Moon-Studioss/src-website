@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import { updateStatus, updateAdminNotes } from "../actions";
+import { MoneyForm } from "./MoneyForm";
 import { fillMessage, messageFor, MESSAGES, type MessageId } from "@/lib/messages";
 import { whatsappLink } from "@/lib/store";
 import { formatDaysLeft, LEVEL_LABELS, levelOf, needsLabel, BUDGET_LABELS } from "@/lib/utils/helpers";
@@ -31,7 +32,7 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
 
   const phone = (request.whatsapp || request.phone).replace(/\D/g, "");
   const messageUrl = (id: MessageId) =>
-    whatsappLink(phone.length === 10 ? `91${phone}` : phone, fillMessage(MESSAGES.find((m) => m.id === id)!.text ?? whatsappTemplate, request));
+    whatsappLink(phone.length === 10 ? `91${phone}` : phone, fillMessage(MESSAGES.find((m) => m.id === id)!.text ?? whatsappTemplate, { ...request, balance: (request.priceQuoted ?? 0) - request.amountPaid }));
   const whatsappUrl = messageUrl(messageFor(status));
 
   return (
@@ -127,6 +128,10 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
 
       <hr className="my-8 border-[var(--rule)]" />
 
+      <MoneyForm id={request.id} priceQuoted={request.priceQuoted} amountPaid={request.amountPaid} />
+
+      <hr className="my-8 border-[var(--rule)]" />
+
       {/* PROJECT SUMMARY */}
       <section className="pop">
         <h2 className="inline-block bg-[var(--ink)] text-white text-xs font-bold tracking-wider px-3 py-1.5 rounded-md border-l-4 border-[var(--hi)] mb-4">PROJECT SUMMARY</h2>
@@ -219,7 +224,7 @@ export function RequestDetailClient({ request, attachments, whatsappTemplate = "
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="e.g. Quoted 5k, waiting for reply"
+          placeholder="e.g. Wants it before the review, waiting for reply"
           rows={3}
           className="w-full max-w-2xl px-4 py-3 border rounded-lg outline-none focus:border-[var(--ink)] focus:ring-4 focus:ring-[var(--hi-soft)] transition-all text-sm"
           style={{ borderColor: "var(--rule)", background: "var(--paper)" }}

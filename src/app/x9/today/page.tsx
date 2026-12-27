@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
 import { db, withRetry } from "@/lib/db";
 import { orders, productCategories, products, requests } from "@/lib/db/schema";
@@ -40,11 +40,12 @@ export default async function TodayPage() {
   await requireAdmin();
   const some = { id: orders.id, code: orders.code, name: orders.name, city: orders.city, itemsTotal: orders.itemsTotal, deliveryCost: orders.deliveryCost, status: orders.status };
   const ask = { id: requests.id, title: requests.title, name: requests.studentName, ref: requests.refCode, status: requests.status, days: daysLeft };
-  const [work, refunds, fresh, close, low, counted, cats] = await withRetry(() => Promise.all([
+  const [work, refunds, fresh, close, owed, low, counted, cats] = await withRetry(() => Promise.all([
     db.select(some).from(orders).where(inArray(orders.status, ["cod_new", "packing"])).orderBy(asc(orders.createdAt)),
     db.select(some).from(orders).where(and(eq(orders.status, "cancelled"), isNotNull(orders.paidAt), isNull(orders.refundedAt))).orderBy(asc(orders.updatedAt)),
     db.select(ask).from(requests).where(eq(requests.status, "new")).orderBy(asc(requests.createdAt)),
     db.select(ask).from(requests).where(and(inArray(requests.status, ["accepted", "in_progress"]), lte(daysLeft, 7))).orderBy(asc(requests.deadline)),
+    db.select({ ...ask, balance: sql<number>`${requests.priceQuoted} - ${requests.amountPaid}` }).from(requests).where(and(eq(requests.status, "completed"), gt(requests.priceQuoted, requests.amountPaid))).orderBy(asc(requests.updatedAt)),
     db.select({ id: products.id, name: products.name, category: products.category, stock: products.stock }).from(products).where(lte(products.stock, LOW_STOCK)).orderBy(asc(products.stock), asc(products.name)),
     db.$count(products, isNotNull(products.stock)),
     db.select({ name: productCategories.name, section: productCategories.section }).from(productCategories),
@@ -65,6 +66,7 @@ export default async function TodayPage() {
         <Card title="Orders to pack" rows={work.filter((o) => o.status === "packing").map(order)} none="Nothing to pack." all={{ href: "/x9/orders?tab=packing", label: "Open orders to pack" }} />
         <Card title="New project requests" rows={fresh.map(project)} none="No new requests." all={{ href: "/x9", label: "Open all requests" }} />
         <Card title="Project deadlines, next 7 days" rows={close.map(project)} none="No accepted project is due this week." all={{ href: "/x9", label: "Open all projects" }} />
+        <Card title="Finished projects, money to collect" rows={owed.map((r) => ({ ...project(r), side: inr(r.balance), bad: false }))} none="No finished project has a balance left." all={{ href: "/x9", label: "Open all projects" }} />
         <Card title="Refunds to send" rows={refunds.map(order)} none="No refunds are due." all={{ href: "/x9/orders?tab=cancelled", label: "Open cancelled orders" }} />
         <Card title="Low stock" rows={low.map((p) => ({ key: p.id, href: shelf(p), main: p.name, sub: p.category ?? "No category", side: p.stock === 0 ? "None left" : `${p.stock} left`, bad: p.stock === 0 }))}
           none={counted === 0 ? "No product has a quantity yet. Fill in Qty in Store and 3D Print, and parts with 5 or fewer left show here." : `Every counted part has more than ${LOW_STOCK} left.`} all={{ href: low[0] ? shelf(low[0]) : "/x9/store", label: "Open low stock" }} />
